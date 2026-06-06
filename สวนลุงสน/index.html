@@ -1060,9 +1060,16 @@ function initRubberMap() {
   rubberMapInited = true;
 
   rubberMap = L.map('rubberMap', { zoomControl: true, attributionControl: false });
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 21 }).addTo(rubberMap);
-  L.control.attribution({ position:'bottomright', prefix:'Esri' }).addTo(rubberMap);
+
+  const satellite = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 21, attribution: 'Esri' });
+  const street = L.tileLayer(
+    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    { maxZoom: 19, attribution: 'OSM' });
+  satellite.addTo(rubberMap);
+  L.control.layers({'🛰 ดาวเทียม': satellite, '🗺 แผนที่': street}, {}, { position:'topleft' }).addTo(rubberMap);
+  L.control.attribution({ position:'bottomright', prefix:'' }).addTo(rubberMap);
 
   const lats = RUBBER_TREES.map(t=>t.lat), lngs = RUBBER_TREES.map(t=>t.lng);
   rubberMap.fitBounds([[Math.min(...lats),Math.min(...lngs)],[Math.max(...lats),Math.max(...lngs)]],{padding:[20,60]});

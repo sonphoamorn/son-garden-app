@@ -1,5 +1,5 @@
 // Service Worker — สวนลุงสน PWA
-const CACHE = 'son-garden-v1';
+const CACHE = 'son-garden-v2';
 const PRECACHE = [
   './',
   './index.html',
