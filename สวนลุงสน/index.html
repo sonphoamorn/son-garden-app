@@ -12,7 +12,6 @@
 <title>🌿 สวนลุงสน</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600&family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <style>
 /* ══════════════════════════════════════════
    VARIABLES
@@ -210,22 +209,36 @@ select option{background:var(--g1);color:var(--ink)}
   cursor:pointer;font-weight:500;
 }
 
-/* Rubber Leaflet map */
+/* Rubber Canvas map */
 #rubberMapWrap{position:absolute;inset:0;z-index:1;display:none}
-#rubberMap{
-  position:absolute;top:40px;bottom:70px;left:0;right:0;z-index:1;
+#rubberMapCanvas{
+  position:absolute;top:0;left:0;display:block;touch-action:none;
 }
+#rubberInfo{
+  position:absolute;bottom:70px;left:0;right:0;z-index:10;
+  background:rgba(10,24,16,.95);border-top:0.5px solid var(--rborder);
+  padding:9px 14px;
+}
+#rubberInfo.hidden{display:none}
+#rubberInfo h4{font-size:13px;font-weight:500;color:#74c69d;margin-bottom:3px}
+#rubberInfo p{font-size:11px;color:#b7e4c7;line-height:1.6}
 #rubberMapFilter{
   position:absolute;bottom:0;left:0;right:0;z-index:20;height:70px;
   background:var(--r1);border-top:0.5px solid var(--rborder);
-  padding:10px 12px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;
+  padding:8px 10px;display:flex;gap:5px;align-items:center;overflow-x:auto;flex-wrap:nowrap;
 }
 .rfbtn{
-  padding:4px 10px;border:0.5px solid var(--rborder);border-radius:20px;
-  background:transparent;color:var(--ink3);font-size:11px;cursor:pointer;
-  font-family:'Sarabun',sans-serif;transition:all .15s;
+  padding:4px 10px;border:1px solid var(--rborder);border-radius:12px;
+  background:transparent;color:var(--r4);font-size:11px;cursor:pointer;
+  font-family:'Sarabun',sans-serif;transition:all .15s;white-space:nowrap;flex-shrink:0;
 }
-.rfbtn.active{background:var(--r2);color:var(--ink);border-color:var(--r2)}
+.rfbtn.active{background:var(--r2);color:#fff;border-color:var(--r2)}
+.row-btn{
+  padding:3px 8px;border-radius:10px;border:2px solid;background:transparent;
+  font-size:10px;cursor:pointer;font-family:'Sarabun',sans-serif;
+  transition:all .15s;font-weight:600;white-space:nowrap;flex-shrink:0;opacity:0.5;
+}
+.row-btn.active{opacity:1;}
 
 /* ══════════════════════════════════════════
    FORM PAGE
@@ -364,16 +377,14 @@ select option{background:var(--g1);color:var(--ink)}
           <p>Zone A (52 ต้น) · Zone B (125 ต้น)</p>
         </div>
       </div>
-      <!-- Rubber Leaflet Map -->
+      <!-- Rubber Canvas Map -->
       <div id="rubberMapWrap">
-        <div id="rubberMap"></div>
-        <div id="rubberMapFilter">
-          <button class="rfbtn active" onclick="setRubberFilter('all',this)">ทั้งหมด</button>
-          <button class="rfbtn" onclick="setRubberFilter('repair',this)">ต้องซ่อม</button>
-          <button class="rfbtn" onclick="setRubberFilter('ok',this)">ปกติ</button>
-          <button class="rfbtn" onclick="setRubberFilter('H',this)">หัวแถว</button>
-          <button class="rfbtn" onclick="setRubberFilter('T',this)">ท้ายแถว</button>
+        <canvas id="rubberMapCanvas"></canvas>
+        <div id="rubberInfo" class="hidden">
+          <h4 id="rubberInfoTitle"></h4>
+          <p id="rubberInfoBody"></p>
         </div>
+        <div id="rubberMapFilter"></div>
       </div>
     </div>
 
@@ -710,7 +721,6 @@ select option{background:var(--g1);color:var(--ink)}
 <div id="toast"></div>
 
 <!-- ════ LEAFLET JS ════ -->
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
 // ══════════════════════════════════════════
@@ -726,8 +736,9 @@ let palmData = [], palmFilter = 'all', palmSelected = null;
 let palmCvs, palmCtx, palmW = 0, palmH = 0;
 let selectedTreeForForm = null;
 
-// Rubber map state
-let rubberMap = null, rubberMarkers = [], rubberFilter = 'all';
+// Rubber Canvas map state
+let rubberCvs = null, rubberCtx = null, rubberW = 0, rubberH = 0;
+let rubberFilter = 'all', rubberRowFilter = null, rubberSelIdx = null;
 let rubberMapInited = false;
 
 // ══════════════════════════════════════════
@@ -1051,84 +1062,202 @@ function setPalmFilter(f, btn) {
 }
 
 // ══════════════════════════════════════════
-// RUBBER MAP (Leaflet)
+// RUBBER MAP (Canvas)
 // ══════════════════════════════════════════
 const RUBBER_TREES = [{"id":"A1-001","row":"A1","no":1,"pt":"H","lat":8.588244,"lng":98.565148,"repair":false},{"id":"A1-002","row":"A1","no":2,"pt":"Tree","lat":8.588216,"lng":98.565113,"repair":false},{"id":"A1-003","row":"A1","no":3,"pt":"Tree","lat":8.588224,"lng":98.565085,"repair":false},{"id":"A1-004","row":"A1","no":4,"pt":"Tree","lat":8.588218,"lng":98.565048,"repair":false},{"id":"A1-005","row":"A1","no":5,"pt":"Tree","lat":8.588201,"lng":98.56501,"repair":true},{"id":"A1-006","row":"A1","no":6,"pt":"Tree","lat":8.588192,"lng":98.564983,"repair":false},{"id":"A1-007","row":"A1","no":7,"pt":"Tree","lat":8.588187,"lng":98.564962,"repair":false},{"id":"A1-008","row":"A1","no":8,"pt":"T","lat":8.588176,"lng":98.564939,"repair":false},{"id":"A2-001","row":"A2","no":1,"pt":"H","lat":8.588115,"lng":98.565215,"repair":false},{"id":"A2-002","row":"A2","no":2,"pt":"Tree","lat":8.588118,"lng":98.56518,"repair":false},{"id":"A2-003","row":"A2","no":3,"pt":"Tree","lat":8.58813,"lng":98.565134,"repair":false},{"id":"A2-004","row":"A2","no":4,"pt":"Tree","lat":8.588124,"lng":98.565101,"repair":false},{"id":"A2-005","row":"A2","no":5,"pt":"Tree","lat":8.588121,"lng":98.565065,"repair":false},{"id":"A2-006","row":"A2","no":6,"pt":"Tree","lat":8.588111,"lng":98.565032,"repair":true},{"id":"A2-007","row":"A2","no":7,"pt":"Tree","lat":8.588103,"lng":98.564998,"repair":true},{"id":"A2-008","row":"A2","no":8,"pt":"Tree","lat":8.588089,"lng":98.564965,"repair":false},{"id":"A2-009","row":"A2","no":9,"pt":"Tree","lat":8.588079,"lng":98.564937,"repair":false},{"id":"A2-010","row":"A2","no":10,"pt":"Tree","lat":8.588066,"lng":98.564905,"repair":true},{"id":"A2-011","row":"A2","no":11,"pt":"Tree","lat":8.588054,"lng":98.564875,"repair":true},{"id":"A2-012","row":"A2","no":12,"pt":"Tree","lat":8.588043,"lng":98.564846,"repair":false},{"id":"A2-013","row":"A2","no":13,"pt":"Tree","lat":8.588033,"lng":98.564819,"repair":false},{"id":"A2-014","row":"A2","no":14,"pt":"Tree","lat":8.588026,"lng":98.564792,"repair":false},{"id":"A2-015","row":"A2","no":15,"pt":"Tree","lat":8.588021,"lng":98.56477,"repair":false},{"id":"A2-016","row":"A2","no":16,"pt":"T","lat":8.588018,"lng":98.564748,"repair":true},{"id":"A3-001","row":"A3","no":1,"pt":"H","lat":8.58796,"lng":98.565294,"repair":false},{"id":"A3-002","row":"A3","no":2,"pt":"Tree","lat":8.587953,"lng":98.565256,"repair":true},{"id":"A3-003","row":"A3","no":3,"pt":"Tree","lat":8.587947,"lng":98.5652,"repair":false},{"id":"A3-004","row":"A3","no":4,"pt":"Tree","lat":8.587948,"lng":98.565148,"repair":false},{"id":"A3-005","row":"A3","no":5,"pt":"Tree","lat":8.587953,"lng":98.565099,"repair":false},{"id":"A3-006","row":"A3","no":6,"pt":"Tree","lat":8.587953,"lng":98.565053,"repair":true},{"id":"A3-007","row":"A3","no":7,"pt":"Tree","lat":8.587946,"lng":98.565012,"repair":false},{"id":"A3-008","row":"A3","no":8,"pt":"Tree","lat":8.587929,"lng":98.564976,"repair":false},{"id":"A3-009","row":"A3","no":9,"pt":"Tree","lat":8.587917,"lng":98.564947,"repair":false},{"id":"A3-010","row":"A3","no":10,"pt":"Tree","lat":8.587909,"lng":98.564913,"repair":false},{"id":"A3-011","row":"A3","no":11,"pt":"Tree","lat":8.587904,"lng":98.564877,"repair":false},{"id":"A3-012","row":"A3","no":12,"pt":"Tree","lat":8.587893,"lng":98.56484,"repair":false},{"id":"A3-013","row":"A3","no":13,"pt":"Tree","lat":8.587893,"lng":98.564804,"repair":false},{"id":"A3-014","row":"A3","no":14,"pt":"Tree","lat":8.587889,"lng":98.564772,"repair":false},{"id":"A3-015","row":"A3","no":15,"pt":"Tree","lat":8.587876,"lng":98.564747,"repair":false},{"id":"A3-016","row":"A3","no":16,"pt":"Tree","lat":8.587863,"lng":98.564717,"repair":false},{"id":"A3-017","row":"A3","no":17,"pt":"Tree","lat":8.587855,"lng":98.564685,"repair":false},{"id":"A3-018","row":"A3","no":18,"pt":"Tree","lat":8.587844,"lng":98.564658,"repair":false},{"id":"A3-019","row":"A3","no":19,"pt":"Tree","lat":8.587837,"lng":98.564634,"repair":false},{"id":"A3-020","row":"A3","no":20,"pt":"Tree","lat":8.587823,"lng":98.564611,"repair":true},{"id":"A3-021","row":"A3","no":21,"pt":"Tree","lat":8.587816,"lng":98.564582,"repair":true},{"id":"A3-022","row":"A3","no":22,"pt":"Tree","lat":8.58781,"lng":98.564553,"repair":true},{"id":"A3-023","row":"A3","no":23,"pt":"Tree","lat":8.5878,"lng":98.564527,"repair":true},{"id":"A3-024","row":"A3","no":24,"pt":"Tree","lat":8.587791,"lng":98.5645,"repair":false},{"id":"A3-025","row":"A3","no":25,"pt":"Tree","lat":8.587783,"lng":98.564475,"repair":false},{"id":"A3-026","row":"A3","no":26,"pt":"T","lat":8.587768,"lng":98.564457,"repair":false},{"id":"A4-001","row":"A4","no":1,"pt":"H","lat":8.587871,"lng":98.565285,"repair":true},{"id":"A4-002","row":"A4","no":2,"pt":"Tree","lat":8.587875,"lng":98.56526,"repair":false},{"id":"A4-003","row":"A4","no":3,"pt":"Tree","lat":8.587884,"lng":98.565232,"repair":true},{"id":"A4-004","row":"A4","no":4,"pt":"Tree","lat":8.587885,"lng":98.565196,"repair":false},{"id":"A4-005","row":"A4","no":5,"pt":"Tree","lat":8.587876,"lng":98.565139,"repair":true},{"id":"A4-006","row":"A4","no":6,"pt":"Tree","lat":8.587876,"lng":98.565092,"repair":false},{"id":"A4-007","row":"A4","no":7,"pt":"Tree","lat":8.587871,"lng":98.565052,"repair":false},{"id":"A4-008","row":"A4","no":8,"pt":"Tree","lat":8.587866,"lng":98.565001,"repair":false},{"id":"A4-009","row":"A4","no":9,"pt":"Tree","lat":8.587859,"lng":98.564948,"repair":false},{"id":"A4-010","row":"A4","no":10,"pt":"Tree","lat":8.587847,"lng":98.564894,"repair":false},{"id":"A4-011","row":"A4","no":11,"pt":"Tree","lat":8.587826,"lng":98.564826,"repair":true},{"id":"A4-012","row":"A4","no":12,"pt":"Tree","lat":8.58781,"lng":98.564767,"repair":false},{"id":"A4-013","row":"A4","no":13,"pt":"Tree","lat":8.587791,"lng":98.564736,"repair":false},{"id":"A4-014","row":"A4","no":14,"pt":"Tree","lat":8.587769,"lng":98.564717,"repair":true},{"id":"A4-015","row":"A4","no":15,"pt":"Tree","lat":8.587749,"lng":98.564697,"repair":true},{"id":"A4-016","row":"A4","no":16,"pt":"Tree","lat":8.58773,"lng":98.564679,"repair":false},{"id":"A4-017","row":"A4","no":17,"pt":"Tree","lat":8.587713,"lng":98.564656,"repair":true},{"id":"A4-018","row":"A4","no":18,"pt":"Tree","lat":8.58769,"lng":98.564639,"repair":false},{"id":"A4-019","row":"A4","no":19,"pt":"Tree","lat":8.587663,"lng":98.564619,"repair":false},{"id":"A4-020","row":"A4","no":20,"pt":"Tree","lat":8.587655,"lng":98.5646,"repair":false},{"id":"A4-021","row":"A4","no":21,"pt":"Tree","lat":8.587637,"lng":98.564578,"repair":true},{"id":"A4-022","row":"A4","no":22,"pt":"T","lat":8.58762,"lng":98.564548,"repair":true},{"id":"A5-001","row":"A5","no":1,"pt":"H","lat":8.587817,"lng":98.565125,"repair":false},{"id":"A5-002","row":"A5","no":2,"pt":"Tree","lat":8.587822,"lng":98.565173,"repair":true},{"id":"A5-003","row":"A5","no":3,"pt":"Tree","lat":8.587822,"lng":98.565217,"repair":false},{"id":"A5-004","row":"A5","no":4,"pt":"T","lat":8.5878,"lng":98.565243,"repair":true},{"id":"A6-001","row":"A6","no":1,"pt":"H","lat":8.58779,"lng":98.565099,"repair":false},{"id":"A6-002","row":"A6","no":2,"pt":"Tree","lat":8.587786,"lng":98.565128,"repair":true},{"id":"A6-003","row":"A6","no":3,"pt":"T","lat":8.587789,"lng":98.565154,"repair":true},{"id":"A7-001","row":"A7","no":1,"pt":"H","lat":8.587789,"lng":98.565042,"repair":false},{"id":"A7-002","row":"A7","no":2,"pt":"Tree","lat":8.587768,"lng":98.56507,"repair":false},{"id":"A7-003","row":"A7","no":3,"pt":"Tree","lat":8.58773,"lng":98.565097,"repair":true},{"id":"A7-004","row":"A7","no":4,"pt":"Tree","lat":8.587735,"lng":98.565135,"repair":false},{"id":"A7-005","row":"A7","no":5,"pt":"Tree","lat":8.587756,"lng":98.565161,"repair":true},{"id":"A7-006","row":"A7","no":6,"pt":"Tree","lat":8.587765,"lng":98.565197,"repair":true},{"id":"A7-007","row":"A7","no":7,"pt":"Tree","lat":8.587765,"lng":98.56524,"repair":false},{"id":"A7-008","row":"A7","no":8,"pt":"Tree","lat":8.587727,"lng":98.565287,"repair":false},{"id":"A7-009","row":"A7","no":9,"pt":"Tree","lat":8.587697,"lng":98.565326,"repair":false},{"id":"A7-010","row":"A7","no":10,"pt":"Tree","lat":8.587664,"lng":98.565347,"repair":false},{"id":"A7-011","row":"A7","no":11,"pt":"Tree","lat":8.587641,"lng":98.565371,"repair":false},{"id":"A7-012","row":"A7","no":12,"pt":"T","lat":8.587624,"lng":98.565404,"repair":true},{"id":"A8-001","row":"A8","no":1,"pt":"H","lat":8.587795,"lng":98.56493,"repair":false},{"id":"A8-002","row":"A8","no":2,"pt":"Tree","lat":8.587762,"lng":98.564903,"repair":false},{"id":"A8-003","row":"A8","no":3,"pt":"Tree","lat":8.587732,"lng":98.564887,"repair":true},{"id":"A8-004","row":"A8","no":4,"pt":"Tree","lat":8.587724,"lng":98.564847,"repair":false},{"id":"A8-005","row":"A8","no":5,"pt":"Tree","lat":8.587702,"lng":98.564812,"repair":false},{"id":"A8-006","row":"A8","no":6,"pt":"Tree","lat":8.587653,"lng":98.564783,"repair":false},{"id":"A8-007","row":"A8","no":7,"pt":"Tree","lat":8.587624,"lng":98.564743,"repair":false},{"id":"A8-008","row":"A8","no":8,"pt":"Tree","lat":8.587592,"lng":98.564728,"repair":false},{"id":"A8-009","row":"A8","no":9,"pt":"Tree","lat":8.587581,"lng":98.56472,"repair":false},{"id":"A8-010","row":"A8","no":10,"pt":"Tree","lat":8.587542,"lng":98.564672,"repair":false},{"id":"A8-011","row":"A8","no":11,"pt":"Tree","lat":8.587529,"lng":98.56464,"repair":false},{"id":"A8-012","row":"A8","no":12,"pt":"Tree","lat":8.587497,"lng":98.564609,"repair":false},{"id":"A8-013","row":"A8","no":13,"pt":"T","lat":8.587476,"lng":98.564581,"repair":true},{"id":"A9-001","row":"A9","no":1,"pt":"H","lat":8.587696,"lng":98.564949,"repair":false},{"id":"A9-002","row":"A9","no":2,"pt":"Tree","lat":8.587699,"lng":98.564981,"repair":false},{"id":"A9-003","row":"A9","no":3,"pt":"Tree","lat":8.587712,"lng":98.565012,"repair":false},{"id":"A9-004","row":"A9","no":4,"pt":"Tree","lat":8.587683,"lng":98.565038,"repair":false},{"id":"A9-005","row":"A9","no":5,"pt":"Tree","lat":8.587674,"lng":98.565062,"repair":false},{"id":"A9-006","row":"A9","no":6,"pt":"Tree","lat":8.587652,"lng":98.565092,"repair":false},{"id":"A9-007","row":"A9","no":7,"pt":"Tree","lat":8.587656,"lng":98.565125,"repair":true},{"id":"A9-008","row":"A9","no":8,"pt":"Tree","lat":8.587662,"lng":98.565162,"repair":true},{"id":"A9-009","row":"A9","no":9,"pt":"Tree","lat":8.587679,"lng":98.565202,"repair":false},{"id":"A9-010","row":"A9","no":10,"pt":"Tree","lat":8.587674,"lng":98.565241,"repair":false},{"id":"A9-011","row":"A9","no":11,"pt":"Tree","lat":8.587655,"lng":98.56527,"repair":false},{"id":"A9-012","row":"A9","no":12,"pt":"Tree","lat":8.587621,"lng":98.565279,"repair":false},{"id":"A9-013","row":"A9","no":13,"pt":"Tree","lat":8.587611,"lng":98.565306,"repair":true},{"id":"A9-014","row":"A9","no":14,"pt":"Tree","lat":8.587596,"lng":98.565335,"repair":false},{"id":"A9-015","row":"A9","no":15,"pt":"Tree","lat":8.58757,"lng":98.565373,"repair":false},{"id":"A9-016","row":"A9","no":16,"pt":"T","lat":8.587549,"lng":98.565394,"repair":false},{"id":"A10-001","row":"A10","no":1,"pt":"H","lat":8.587613,"lng":98.564815,"repair":true},{"id":"A10-002","row":"A10","no":2,"pt":"Tree","lat":8.587578,"lng":98.564765,"repair":true},{"id":"A10-003","row":"A10","no":3,"pt":"Tree","lat":8.587503,"lng":98.56473,"repair":true},{"id":"A10-004","row":"A10","no":4,"pt":"Tree","lat":8.587477,"lng":98.564711,"repair":true},{"id":"A10-005","row":"A10","no":5,"pt":"Tree","lat":8.587465,"lng":98.564693,"repair":true},{"id":"A10-006","row":"A10","no":6,"pt":"Tree","lat":8.587442,"lng":98.564666,"repair":true},{"id":"A10-007","row":"A10","no":7,"pt":"Tree","lat":8.587413,"lng":98.564628,"repair":true},{"id":"A10-008","row":"A10","no":8,"pt":"Tree","lat":8.587382,"lng":98.564593,"repair":false},{"id":"A10-009","row":"A10","no":9,"pt":"T","lat":8.587359,"lng":98.564572,"repair":true},{"id":"A11-001","row":"A11","no":1,"pt":"H","lat":8.587448,"lng":98.564801,"repair":true},{"id":"A11-003","row":"A11","no":3,"pt":"Tree","lat":8.587519,"lng":98.56487,"repair":true},{"id":"A11-004","row":"A11","no":4,"pt":"Tree","lat":8.587556,"lng":98.564889,"repair":false},{"id":"A11-005","row":"A11","no":5,"pt":"Tree","lat":8.58759,"lng":98.564927,"repair":true},{"id":"A11-006","row":"A11","no":6,"pt":"Tree","lat":8.587612,"lng":98.564938,"repair":false},{"id":"A11-007","row":"A11","no":7,"pt":"Tree","lat":8.587644,"lng":98.564986,"repair":false},{"id":"A11-008","row":"A11","no":8,"pt":"Tree","lat":8.587619,"lng":98.565025,"repair":false},{"id":"A11-009","row":"A11","no":9,"pt":"Tree","lat":8.587588,"lng":98.565046,"repair":true},{"id":"A11-010","row":"A11","no":10,"pt":"Tree","lat":8.587573,"lng":98.565068,"repair":false},{"id":"A11-011","row":"A11","no":11,"pt":"Tree","lat":8.587559,"lng":98.565094,"repair":false},{"id":"A11-012","row":"A11","no":12,"pt":"Tree","lat":8.587568,"lng":98.565142,"repair":false},{"id":"A11-013","row":"A11","no":13,"pt":"Tree","lat":8.587563,"lng":98.565187,"repair":false},{"id":"A11-014","row":"A11","no":14,"pt":"Tree","lat":8.587554,"lng":98.565227,"repair":false},{"id":"A11-015","row":"A11","no":15,"pt":"Tree","lat":8.587543,"lng":98.565259,"repair":false},{"id":"A11-016","row":"A11","no":16,"pt":"Tree","lat":8.587527,"lng":98.565305,"repair":false},{"id":"A11-017","row":"A11","no":17,"pt":"Tree","lat":8.587514,"lng":98.565341,"repair":false},{"id":"A11-018","row":"A11","no":18,"pt":"Tree","lat":8.5875,"lng":98.565368,"repair":false},{"id":"A11-019","row":"A11","no":19,"pt":"Tree","lat":8.587484,"lng":98.565393,"repair":false},{"id":"A11-020","row":"A11","no":20,"pt":"Tree","lat":8.587468,"lng":98.565425,"repair":true},{"id":"A11-021","row":"A11","no":21,"pt":"T","lat":8.587453,"lng":98.565447,"repair":false},{"id":"A12-001","row":"A12","no":1,"pt":"H","lat":8.587271,"lng":98.56448,"repair":true},{"id":"A12-002","row":"A12","no":2,"pt":"Tree","lat":8.587307,"lng":98.564458,"repair":true},{"id":"A12-003","row":"A12","no":3,"pt":"Tree","lat":8.587334,"lng":98.564434,"repair":true},{"id":"A12-004","row":"A12","no":4,"pt":"Tree","lat":8.587343,"lng":98.564409,"repair":true},{"id":"A12-005","row":"A12","no":5,"pt":"Tree","lat":8.587353,"lng":98.564384,"repair":true},{"id":"A12-006","row":"A12","no":6,"pt":"T","lat":8.587361,"lng":98.564356,"repair":true},{"id":"A13-001","row":"A13","no":1,"pt":"H","lat":8.587193,"lng":98.564577,"repair":true},{"id":"A13-002","row":"A13","no":2,"pt":"Tree","lat":8.587223,"lng":98.564607,"repair":true},{"id":"A13-003","row":"A13","no":3,"pt":"Tree","lat":8.587253,"lng":98.564636,"repair":true},{"id":"A13-004","row":"A13","no":4,"pt":"Tree","lat":8.5873,"lng":98.564659,"repair":true},{"id":"A13-005","row":"A13","no":5,"pt":"Tree","lat":8.587317,"lng":98.564686,"repair":true},{"id":"A13-006","row":"A13","no":6,"pt":"Tree","lat":8.587351,"lng":98.564726,"repair":false},{"id":"A13-007","row":"A13","no":7,"pt":"Tree","lat":8.587363,"lng":98.564768,"repair":false},{"id":"A13-008","row":"A13","no":8,"pt":"Tree","lat":8.587381,"lng":98.564812,"repair":false},{"id":"A13-009","row":"A13","no":9,"pt":"Tree","lat":8.587402,"lng":98.564853,"repair":false},{"id":"A13-010","row":"A13","no":10,"pt":"Tree","lat":8.587429,"lng":98.564887,"repair":false},{"id":"A13-011","row":"A13","no":11,"pt":"Tree","lat":8.58746,"lng":98.564905,"repair":false},{"id":"A13-012","row":"A13","no":12,"pt":"Tree","lat":8.587473,"lng":98.564927,"repair":false},{"id":"A13-013","row":"A13","no":13,"pt":"Tree","lat":8.587506,"lng":98.564945,"repair":false},{"id":"A13-014","row":"A13","no":14,"pt":"Tree","lat":8.587534,"lng":98.564965,"repair":false},{"id":"A13-015","row":"A13","no":15,"pt":"Tree","lat":8.587565,"lng":98.56499,"repair":false},{"id":"A13-016","row":"A13","no":16,"pt":"Tree","lat":8.587558,"lng":98.565031,"repair":true},{"id":"A13-017","row":"A13","no":17,"pt":"Tree","lat":8.587529,"lng":98.565058,"repair":true},{"id":"A13-018","row":"A13","no":18,"pt":"Tree","lat":8.587496,"lng":98.565083,"repair":false},{"id":"A13-019","row":"A13","no":19,"pt":"Tree","lat":8.587499,"lng":98.565121,"repair":false},{"id":"A13-020","row":"A13","no":20,"pt":"Tree","lat":8.587504,"lng":98.565154,"repair":false},{"id":"A13-021","row":"A13","no":21,"pt":"Tree","lat":8.587508,"lng":98.5652,"repair":false},{"id":"A13-022","row":"A13","no":22,"pt":"Tree","lat":8.587507,"lng":98.565231,"repair":false},{"id":"A13-023","row":"A13","no":23,"pt":"Tree","lat":8.587482,"lng":98.565257,"repair":true},{"id":"A13-024","row":"A13","no":24,"pt":"Tree","lat":8.587477,"lng":98.565298,"repair":true},{"id":"A13-025","row":"A13","no":25,"pt":"Tree","lat":8.587477,"lng":98.565323,"repair":false},{"id":"A13-026","row":"A13","no":26,"pt":"T","lat":8.587455,"lng":98.565341,"repair":false},{"id":"A14-001","row":"A14","no":1,"pt":"H","lat":8.58716,"lng":98.564479,"repair":true},{"id":"A14-002","row":"A14","no":2,"pt":"Tree","lat":8.587197,"lng":98.564434,"repair":true},{"id":"A14-003","row":"A14","no":3,"pt":"Tree","lat":8.587221,"lng":98.564403,"repair":true},{"id":"A14-004","row":"A14","no":4,"pt":"Tree","lat":8.587249,"lng":98.564373,"repair":true},{"id":"A14-005","row":"A14","no":5,"pt":"T","lat":8.587277,"lng":98.564347,"repair":true}];
 
+// Row colors — 14 distinct colors
+const ROW_COLORS_R = [
+  '#52b788','#e9c46a','#a8dadc','#f4a261','#e76f51',
+  '#74c69d','#ffd166','#06d6a0','#118ab2','#ef476f',
+  '#b7e4c7','#ffb703','#8ecae6','#fb8500'
+];
+const RUBBER_ROWS = [...new Set(RUBBER_TREES.map(t=>t.row))].sort((a,b)=>
+  parseInt(a.match(/\d+/)[0])-parseInt(b.match(/\d+/)[0]));
+const RUBBER_ROW_COLOR = {};
+RUBBER_ROWS.forEach((r,i)=>RUBBER_ROW_COLOR[r]=ROW_COLORS_R[i%ROW_COLORS_R.length]);
+
 function initRubberMap() {
-  if (rubberMapInited) { rubberMap && rubberMap.invalidateSize(); return; }
-  rubberMapInited = true;
+  rubberCvs = document.getElementById('rubberMapCanvas');
+  const wrap      = document.getElementById('rubberMapWrap');
+  const filterBar = document.getElementById('rubberMapFilter');
+  const infoDiv   = document.getElementById('rubberInfo');
+  const filterH   = 70;
+  const infoH     = (infoDiv && !infoDiv.classList.contains('hidden'))
+                    ? infoDiv.getBoundingClientRect().height : 0;
 
-  rubberMap = L.map('rubberMap', { zoomControl: true, attributionControl: false });
+  rubberW = rubberCvs.width  = wrap.clientWidth  || window.innerWidth;
+  rubberH = rubberCvs.height = Math.max(100, (wrap.clientHeight || window.innerHeight) - filterH - infoH);
+  rubberCvs.style.width  = rubberW + 'px';
+  rubberCvs.style.height = rubberH + 'px';
+  rubberCtx = rubberCvs.getContext('2d');
 
-  const satellite = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 21, attribution: 'Esri' });
-  const street = L.tileLayer(
-    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    { maxZoom: 19, attribution: 'OSM' });
-  satellite.addTo(rubberMap);
-  L.control.layers({'🛰 ดาวเทียม': satellite, '🗺 แผนที่': street}, {}, { position:'topleft' }).addTo(rubberMap);
-  L.control.attribution({ position:'bottomright', prefix:'' }).addTo(rubberMap);
-
-  const lats = RUBBER_TREES.map(t=>t.lat), lngs = RUBBER_TREES.map(t=>t.lng);
-  rubberMap.fitBounds([[Math.min(...lats),Math.min(...lngs)],[Math.max(...lats),Math.max(...lngs)]],{padding:[20,60]});
-  setTimeout(() => rubberMap && rubberMap.invalidateSize(), 300);
-
-  // Legend
-  const legend = L.control({ position:'topright' });
-  legend.onAdd = () => {
-    const d = L.DomUtil.create('div');
-    d.style.cssText = 'background:rgba(28,46,13,.92);padding:8px 10px;border-radius:8px;border:1px solid #4a7c2f;font-size:11px;line-height:1.9;color:#b0d87a;font-family:Sarabun';
-    d.innerHTML = '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#7db94a;margin-right:5px;vertical-align:middle"></span>ปกติ<br>'
-      +'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e76f51;margin-right:5px;vertical-align:middle"></span>ต้องซ่อม<br>'
-      +'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e9c46a;margin-right:5px;vertical-align:middle"></span>หัวแถว<br>'
-      +'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#48cae4;margin-right:5px;vertical-align:middle"></span>ท้ายแถว';
-    return d;
-  };
-  legend.addTo(rubberMap);
-
-  createRubberMarkers();
-}
-
-function getRubberColor(t) {
-  if (t.pt==='H') return '#e9c46a';
-  if (t.pt==='T') return '#48cae4';
-  if (t.repair)   return '#e76f51';
-  return '#7db94a';
-}
-
-function createRubberMarkers() {
-  rubberMarkers.forEach(m => rubberMap && rubberMap.removeLayer(m));
-  rubberMarkers = [];
-  const total   = RUBBER_TREES.length;
-  const repairN = RUBBER_TREES.filter(t=>t.repair).length;
-
-  RUBBER_TREES.forEach(t => {
-    if (rubberFilter==='repair' && !t.repair) return;
-    if (rubberFilter==='ok'     && t.repair)  return;
-    if (rubberFilter==='H'      && t.pt!=='H') return;
-    if (rubberFilter==='T'      && t.pt!=='T') return;
-
-    const m = L.circleMarker([t.lat,t.lng],{
-      radius: (t.pt==='H'||t.pt==='T') ? 6 : 5,
-      fillColor: getRubberColor(t),
-      color:'#fff', weight:1, opacity:.9, fillOpacity:.9
+  if (!rubberMapInited) {
+    rubberMapInited = true;
+    // Build filter buttons
+    filterBar.innerHTML = '';
+    [['all','ทั้งหมด'],['repair','🔴 ซ่อม'],['ok','🟢 ปกติ']].forEach(([f,label],i)=>{
+      const btn = document.createElement('button');
+      btn.className = 'rfbtn' + (i===0?' active':'');
+      btn.textContent = label;
+      btn.onclick = () => setRubberFilter(f, btn);
+      filterBar.appendChild(btn);
     });
-    const ptLabel = t.pt==='H'?'🟡 หัวแถว':t.pt==='T'?'🔵 ท้ายแถว':'🟢 ต้นยาง';
-    const badge   = t.repair ? '<span style="background:#e76f51;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;display:inline-block;margin-top:3px">ต้องซ่อม</span>' : '';
-    m.bindPopup(`<div style="font-weight:600;font-size:13px;color:#2d6a4f">${t.id}</div>
-      <div style="font-size:11px;color:#444;line-height:1.7"><b>แถว:</b> ${t.row} | <b>ต้นที่:</b> ${t.no}<br><b>ประเภท:</b> ${ptLabel}<br>${badge}</div>`);
-    m.addTo(rubberMap);
-    rubberMarkers.push(m);
+    const sep = document.createElement('span');
+    sep.style.cssText = 'color:var(--rborder);margin:0 3px;flex-shrink:0';
+    sep.textContent = '|';
+    filterBar.appendChild(sep);
+    RUBBER_ROWS.forEach(r=>{
+      const btn = document.createElement('button');
+      btn.className = 'row-btn';
+      btn.textContent = r;
+      btn.style.borderColor = RUBBER_ROW_COLOR[r];
+      btn.style.color = RUBBER_ROW_COLOR[r];
+      btn.onclick = () => setRubberRowFilter(r, btn);
+      filterBar.appendChild(btn);
+    });
+    rubberCvs.addEventListener('click', onRubberTap);
+    rubberCvs.addEventListener('touchend', onRubberTap, {passive:false});
+  }
+
+  drawRubber();
+}
+
+function getRubberBounds() {
+  const lats = RUBBER_TREES.map(t=>t.lat), lngs = RUBBER_TREES.map(t=>t.lng);
+  return {minLat:Math.min(...lats),maxLat:Math.max(...lats),minLng:Math.min(...lngs),maxLng:Math.max(...lngs)};
+}
+
+function rubberToXY(lat, lng, b) {
+  const pad = 0.08;
+  const dLng = b.maxLng-b.minLng||.001, dLat = b.maxLat-b.minLat||.001;
+  return {
+    x: (lng-b.minLng)/dLng*(rubberW*(1-2*pad))+rubberW*pad,
+    y: (1-(lat-b.minLat)/dLat)*(rubberH*(1-2*pad))+rubberH*pad
+  };
+}
+
+function isRubberVisible(t) {
+  if (rubberRowFilter && t.row !== rubberRowFilter) return false;
+  if (rubberFilter==='repair') return t.repair;
+  if (rubberFilter==='ok')     return !t.repair;
+  return true;
+}
+
+function drawRubber() {
+  if (!rubberCtx || !rubberW || !rubberH) return;
+  rubberCtx.clearRect(0,0,rubberW,rubberH);
+  rubberCtx.fillStyle='#0d1f16'; rubberCtx.fillRect(0,0,rubberW,rubberH);
+  const b = getRubberBounds();
+
+  // 1. Row lines
+  RUBBER_ROWS.forEach(row=>{
+    const pts = RUBBER_TREES.filter(t=>t.row===row && isRubberVisible(t))
+                  .sort((a,c)=>a.no-c.no).map(t=>rubberToXY(t.lat,t.lng,b));
+    if (pts.length<2) return;
+    const col = RUBBER_ROW_COLOR[row];
+    const isActive = !rubberRowFilter || rubberRowFilter===row;
+    rubberCtx.beginPath();
+    pts.forEach((p,i)=>i?rubberCtx.lineTo(p.x,p.y):rubberCtx.moveTo(p.x,p.y));
+    rubberCtx.strokeStyle = isActive ? col+'99' : col+'22';
+    rubberCtx.lineWidth   = isActive ? 2 : 1;
+    rubberCtx.stroke();
+  });
+
+  // 2. Row labels at midpoint
+  RUBBER_ROWS.forEach(row=>{
+    const pts = RUBBER_TREES.filter(t=>t.row===row)
+                  .sort((a,c)=>a.no-c.no).map(t=>rubberToXY(t.lat,t.lng,b));
+    if (!pts.length) return;
+    const mid = pts[Math.floor(pts.length/2)];
+    const col = RUBBER_ROW_COLOR[row];
+    const isActive = !rubberRowFilter || rubberRowFilter===row;
+    rubberCtx.font = 'bold 11px Mitr,Sarabun,sans-serif';
+    rubberCtx.textAlign = 'center';
+    rubberCtx.fillStyle = isActive ? col : 'rgba(255,255,255,.15)';
+    rubberCtx.fillText(row, mid.x, mid.y-10);
+  });
+
+  // 3. Trees
+  RUBBER_TREES.forEach((t,i)=>{
+    if (!isRubberVisible(t)) return;
+    const {x,y} = rubberToXY(t.lat,t.lng,b);
+    const col   = RUBBER_ROW_COLOR[t.row];
+    const isSel = rubberSelIdx===i;
+    const isHT  = t.pt==='H' || t.pt==='T';
+    const r     = isHT ? 6 : 4;
+
+    if (isSel) {
+      rubberCtx.beginPath(); rubberCtx.arc(x,y,r+6,0,Math.PI*2);
+      rubberCtx.fillStyle='rgba(255,255,255,.2)'; rubberCtx.fill();
+    }
+    if (isHT) {
+      rubberCtx.fillStyle = t.pt==='H' ? '#e9c46a' : '#a8dadc';
+      rubberCtx.fillRect(x-r,y-r,r*2,r*2);
+      if (isSel) { rubberCtx.strokeStyle='#fff'; rubberCtx.lineWidth=1.5; rubberCtx.strokeRect(x-r-2,y-r-2,r*2+4,r*2+4); }
+    } else {
+      rubberCtx.beginPath(); rubberCtx.arc(x,y,r,0,Math.PI*2);
+      rubberCtx.fillStyle = t.repair ? '#e76f51' : 'rgba(255,255,255,.85)';
+      rubberCtx.fill();
+      rubberCtx.strokeStyle = col; rubberCtx.lineWidth=1.5; rubberCtx.stroke();
+      if (isSel) {
+        rubberCtx.beginPath(); rubberCtx.arc(x,y,r+3,0,Math.PI*2);
+        rubberCtx.strokeStyle='#fff'; rubberCtx.lineWidth=1.5; rubberCtx.stroke();
+      }
+    }
   });
 }
 
+function onRubberTap(e) {
+  e.preventDefault();
+  const rect = rubberCvs.getBoundingClientRect();
+  const src  = e.touches ? e.changedTouches[0] : e;
+  const mx   = src.clientX-rect.left, my = src.clientY-rect.top;
+  const b    = getRubberBounds();
+  let best=null, bestD=28;
+  RUBBER_TREES.forEach((t,i)=>{
+    if (!isRubberVisible(t)) return;
+    const p = rubberToXY(t.lat,t.lng,b);
+    const d = Math.hypot(mx-p.x, my-p.y);
+    if (d<bestD) { bestD=d; best=i; }
+  });
+  rubberSelIdx = best;
+  const infoDiv = document.getElementById('rubberInfo');
+  if (best !== null) {
+    const t = RUBBER_TREES[best];
+    const ptLabel = t.pt==='H' ? '🟡 หัวแถว (H)' : t.pt==='T' ? '🔵 ท้ายแถว (T)' : 'ต้นยาง';
+    const col = RUBBER_ROW_COLOR[t.row];
+    document.getElementById('rubberInfoTitle').innerHTML =
+      `<span style="color:${col}">${t.row}</span> — ต้นที่ ${t.no} (${t.id})`;
+    document.getElementById('rubberInfoBody').innerHTML =
+      `ประเภท: ${ptLabel}${t.repair?'&nbsp;<span style="background:#e76f51;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px">⚠️ ต้องซ่อม</span>':''}`;
+    infoDiv.classList.remove('hidden');
+  } else {
+    infoDiv.classList.add('hidden');
+  }
+  initRubberMap();
+}
+
 function setRubberFilter(f, btn) {
-  rubberFilter = f;
+  rubberFilter = f; rubberSelIdx = null;
   document.querySelectorAll('.rfbtn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  createRubberMarkers();
+  document.getElementById('rubberInfo').classList.add('hidden');
+  initRubberMap();
+}
+
+function setRubberRowFilter(r, btn) {
+  if (rubberRowFilter === r) {
+    rubberRowFilter = null;
+    document.querySelectorAll('.row-btn').forEach(b=>{b.classList.remove('active');b.style.background='';});
+  } else {
+    rubberRowFilter = r; rubberSelIdx = null;
+    document.querySelectorAll('.row-btn').forEach(b=>{b.classList.remove('active');b.style.background='';});
+    btn.classList.add('active');
+    btn.style.background = RUBBER_ROW_COLOR[r];
+  }
+  document.getElementById('rubberInfo').classList.add('hidden');
+  drawRubber();
 }
 
 // ══════════════════════════════════════════
@@ -1578,88 +1707,4 @@ function renderPalmLogs(data) {
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
         <div>
           <div class="log-type ${typeClass[type]||''}">${type}</div>
-          <div class="log-meta">${row['วันที่ดำเนินการ']||'—'} · ${row['โซนพื้นที่']||'—'} · ${row['รหัสแผนงาน (Plan_Ref)']||''}</div>
-          ${wt&&isH?`<div style="font-size:10px;color:var(--ink3)">${thb2(wt)} กก.</div>`:''}
-        </div>
-        ${amtHtml}
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// ── RUBBER DASHBOARD ──────────────────────
-async function loadRubberDash() {
-  if (!RUBBER_API) return;
-  document.getElementById('connDot').className = 'conn-dot loading rubber';
-  try {
-    const [sr, lr] = await Promise.all([
-      fetch(RUBBER_API+'?action=summary').then(r=>r.json()),
-      fetch(RUBBER_API+'?action=logs').then(r=>r.json()),
-    ]);
-    document.getElementById('connDot').className = 'conn-dot ok rubber';
-    if (sr.status==='ok') renderRubberStats(sr.summary);
-    if (lr.status==='ok') { renderRubberFert(lr.data); renderRubberLogs(lr.data); }
-  } catch(e) {
-    document.getElementById('connDot').className = 'conn-dot err';
-    document.getElementById('rLogList').innerHTML = '<div style="text-align:center;padding:20px;color:var(--red);font-size:12px">เชื่อมต่อไม่ได้</div>';
-  }
-}
-
-function renderRubberStats(s) {
-  const profit = (s.totalRevenue||0)-(s.totalCost||0);
-  setT('rds_rev',    '฿'+thb2(s.totalRevenue));
-  setT('rds_profit', '฿'+thb2(profit));
-  setT('rds_wt',     thb2(s.totalWeight)+' กก.');
-  setT('rds_cnt',    (s.recordCount||0)+' รายการ');
-  const ep = document.getElementById('rds_profit');
-  if (ep) ep.style.color = profit>=0 ? 'var(--r3)' : 'var(--red)';
-}
-
-function renderRubberFert(data) {
-  if (!data?.length) return;
-  const fertTotal = data.filter(r=>r['ประเภทกิจกรรม']==='ใส่ปุ๋ย').reduce((s,r)=>s+(parseFloat(r['ปุ๋ย (กก./ต้น) รอบนี้'])||0),0);
-  const pct = Math.min(100, fertTotal/RUBBER_FERT_ANNUAL*100);
-  setT('rfF_pct',  pct.toFixed(0)+'%');
-  setT('rfF_done', fertTotal.toFixed(1)+' กก./ต้น ใส่แล้ว');
-  setT('rfF_rem',  'คงเหลือ '+Math.max(0,RUBBER_FERT_ANNUAL-fertTotal).toFixed(1)+' กก./ต้น');
-  setTimeout(()=>{ document.getElementById('rfF_bar').style.width = pct+'%'; }, 200);
-}
-
-function renderRubberLogs(data) {
-  if (!data?.length) { document.getElementById('rLogList').innerHTML='<div style="text-align:center;padding:20px;color:var(--ink3);font-size:12px">ยังไม่มีบันทึก</div>'; return; }
-  const sorted = [...data].sort((a,b)=>new Date(b['วันที่ดำเนินการ']||'')-new Date(a['วันที่ดำเนินการ']||'')).slice(0,15);
-  const typeClass = { กรีดยาง:'rubber-tap', ใส่ปุ๋ย:'fert', ดูแลพื้นที่:'maintain', ฉีดพ่น:'spray', ปลูกยางซ่อม:'replant' };
-  document.getElementById('rLogList').innerHTML = sorted.map(row=>{
-    const type = row['ประเภทกิจกรรม']||'';
-    const rev  = parseFloat(row['รายได้รวม (จริง)'])||0;
-    const cost = parseFloat(row['ต้นทุนที่จ่ายจริง'])||0;
-    const wt   = parseFloat(row['น้ำหนักที่ได้จริง (กก.)'])||0;
-    const isT  = type==='กรีดยาง';
-    const amtHtml = isT&&rev>0 ? `<div class="log-amt-rpos">฿${thb2(rev)}</div>` : cost>0 ? `<div class="log-amt-neg">฿${thb2(cost)}</div>` : '';
-    return `<div class="log-item">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start">
-        <div>
-          <div class="log-type ${typeClass[type]||''}">${type}</div>
-          <div class="log-meta">${row['วันที่ดำเนินการ']||'—'} · ${row['รหัสแผนงาน (Plan_Ref)']||''}</div>
-          ${wt&&isT?`<div style="font-size:10px;color:var(--ink3)">${thb2(wt)} กก.</div>`:''}
-        </div>
-        ${amtHtml}
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// ══════════════════════════════════════════
-// TOAST
-// ══════════════════════════════════════════
-let toastTimer;
-function toast(msg, type='palm') {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className   = type==='rubber' ? 'show rubber' : 'show';
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(()=>el.className='', 2500);
-}
-</script>
-</body>
-</html>
+          <div class="log-meta">${row['วันที่ดำเนินการ']||'—'} · ${row['โซนพื้นที่']||'—'} · ${row['รหัสแผนงาน (Pl
