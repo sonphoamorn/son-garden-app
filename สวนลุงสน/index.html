@@ -740,6 +740,7 @@ let selectedTreeForForm = null;
 let rubberCvs = null, rubberCtx = null, rubberW = 0, rubberH = 0;
 let rubberFilter = 'all', rubberRowFilter = null, rubberSelIdx = null;
 let rubberMapInited = false;
+let rubberScale = 1, rubberOffX = 0, rubberOffY = 0;
 
 // ══════════════════════════════════════════
 // INIT
@@ -1125,8 +1126,60 @@ function initRubberMap() {
       btn.onclick = () => setRubberRowFilter(r, btn);
       filterBar.appendChild(btn);
     });
-    rubberCvs.addEventListener('click', onRubberTap);
-    rubberCvs.addEventListener('touchend', onRubberTap, {passive:false});
+    // Click (desktop) — invert transform handled inside onRubberTap
+    rubberCvs.addEventListener('click', e => { if (!_rDragActive) onRubberTap(e); });
+
+    // Touch: pinch-zoom + pan + tap
+    let _rTouchStart = null, _rDist = null, _rDragActive = false;
+    rubberCvs.addEventListener('touchstart', e => {
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        _rTouchStart = {x:e.touches[0].clientX, y:e.touches[0].clientY, ox:rubberOffX, oy:rubberOffY};
+        _rDragActive = false;
+      } else if (e.touches.length === 2) {
+        _rDist = Math.hypot(e.touches[1].clientX-e.touches[0].clientX, e.touches[1].clientY-e.touches[0].clientY);
+        _rDragActive = true;
+      }
+    }, {passive:false});
+    rubberCvs.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (e.touches.length === 1 && _rTouchStart) {
+        const dx = e.touches[0].clientX-_rTouchStart.x, dy = e.touches[0].clientY-_rTouchStart.y;
+        if (!_rDragActive && Math.hypot(dx,dy) > 5) _rDragActive = true;
+        if (_rDragActive) { rubberOffX = _rTouchStart.ox+dx; rubberOffY = _rTouchStart.oy+dy; drawRubber(); }
+      } else if (e.touches.length === 2 && _rDist !== null) {
+        const d = Math.hypot(e.touches[1].clientX-e.touches[0].clientX, e.touches[1].clientY-e.touches[0].clientY);
+        const rect = rubberCvs.getBoundingClientRect();
+        const mx = (e.touches[0].clientX+e.touches[1].clientX)/2 - rect.left;
+        const my = (e.touches[0].clientY+e.touches[1].clientY)/2 - rect.top;
+        const ns = Math.max(0.5, Math.min(8, rubberScale * d/_rDist));
+        rubberOffX = mx - (mx-rubberOffX)*(ns/rubberScale);
+        rubberOffY = my - (my-rubberOffY)*(ns/rubberScale);
+        rubberScale = ns; _rDist = d;
+        drawRubber();
+      }
+    }, {passive:false});
+    rubberCvs.addEventListener('touchend', e => {
+      e.preventDefault();
+      if (e.changedTouches.length===1 && !_rDragActive) onRubberTap(e);
+      if (e.touches.length < 2) _rDist = null;
+      if (e.touches.length === 0) _rTouchStart = null;
+    }, {passive:false});
+
+    // Mouse wheel zoom (desktop)
+    rubberCvs.addEventListener('wheel', e => {
+      e.preventDefault();
+      const rect = rubberCvs.getBoundingClientRect();
+      const mx = e.clientX-rect.left, my = e.clientY-rect.top;
+      const f = e.deltaY < 0 ? 1.15 : 1/1.15;
+      const ns = Math.max(0.5, Math.min(8, rubberScale*f));
+      rubberOffX = mx-(mx-rubberOffX)*(ns/rubberScale);
+      rubberOffY = my-(my-rubberOffY)*(ns/rubberScale);
+      rubberScale = ns; drawRubber();
+    }, {passive:false});
+
+    // Double-tap / double-click to reset zoom
+    rubberCvs.addEventListener('dblclick', () => { rubberScale=1; rubberOffX=0; rubberOffY=0; drawRubber(); });
   }
 
   drawRubber();
@@ -1158,6 +1211,10 @@ function drawRubber() {
   rubberCtx.clearRect(0,0,rubberW,rubberH);
   rubberCtx.fillStyle='#0d1f16'; rubberCtx.fillRect(0,0,rubberW,rubberH);
   const b = getRubberBounds();
+
+  rubberCtx.save();
+  rubberCtx.translate(rubberOffX, rubberOffY);
+  rubberCtx.scale(rubberScale, rubberScale);
 
   // 1. Row lines
   RUBBER_ROWS.forEach(row=>{
@@ -1215,13 +1272,17 @@ function drawRubber() {
       }
     }
   });
+
+  rubberCtx.restore();
 }
 
 function onRubberTap(e) {
   e.preventDefault();
   const rect = rubberCvs.getBoundingClientRect();
   const src  = e.touches ? e.changedTouches[0] : e;
-  const mx   = src.clientX-rect.left, my = src.clientY-rect.top;
+  // Invert pan+zoom transform to get world coordinates
+  const mx = (src.clientX-rect.left - rubberOffX) / rubberScale;
+  const my = (src.clientY-rect.top  - rubberOffY) / rubberScale;
   const b    = getRubberBounds();
   let best=null, bestD=28;
   RUBBER_TREES.forEach((t,i)=>{
