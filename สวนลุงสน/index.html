@@ -854,7 +854,7 @@ function updateMapForFarm() {
     if (cnt && palmData.length) cnt.textContent = palmData.filter(p=>p.Zone!=='Other').length + ' ต้น';
     requestAnimationFrame(() => requestAnimationFrame(initPalmMap));
   } else {
-    pw.style.display = 'none'; rw.style.display = '';
+    pw.style.display = 'none'; rw.style.display = 'block';
     if (lbl) lbl.style.color = 'var(--r4)';
     const repairN = RUBBER_TREES.filter(t=>t.repair).length;
     if (cnt) cnt.textContent = RUBBER_TREES.length + ' ต้น · ต้องซ่อม ' + repairN;
