@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="สวนลุงสน">
+<meta name="theme-color" content="#1a3326">
+<link rel="manifest" href="manifest.json">
+<title>🌿 สวนลุงสน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600&family=Mitr:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+/* ══════════════════════════════════════════
+   VARIABLES
+══════════════════════════════════════════ */
+:root {
+  /* Palm — deep forest green */
+  --g0:#0b1a10; --g1:#152a1c; --g2:#2d6a4f; --g3:#52b788; --g4:#95d5b2;
+  --gold:#e9c46a; --amber:#f4a261; --red:#e76f51; --sky:#48cae4;
+  --ink:#eef4f0; --ink2:#8fbfa0; --ink3:#4a7a5a;
+  --card:rgba(21,42,28,0.92); --border:rgba(82,183,136,0.18);
+
+  /* Rubber — olive/lime */
+  --r0:#0e1a07; --r1:#1c2e0d; --r2:#4a7c2f; --r3:#7db94a; --r4:#b0d87a;
+  --rcard:rgba(28,46,13,0.92); --rborder:rgba(125,185,74,0.22);
+
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+
+/* ── Reset ── */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--g0);color:var(--ink);
+  font-family:'Sarabun',sans-serif;overflow:hidden;user-select:none}
+
+/* ══════════════════════════════════════════
+   APP SHELL
+══════════════════════════════════════════ */
+#app{display:flex;flex-direction:column;height:100%;height:100dvh}
+
+/* ── Header ── */
+#header{
+  padding:calc(var(--safe-top) + 8px) 14px 0;
+  background:linear-gradient(180deg,var(--g1) 0%,rgba(21,42,28,0.97) 100%);
+  border-bottom:0.5px solid var(--border);
+  flex-shrink:0;
+}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#appTitle{font-family:'Mitr',sans-serif;font-size:17px;font-weight:600;color:var(--g4)}
+#appTitle span{color:var(--gold)}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:#444;transition:background .3s}
+.conn-dot.ok{background:var(--g3);box-shadow:0 0 5px var(--g3)}
+.conn-dot.ok.rubber{background:var(--r3);box-shadow:0 0 5px var(--r3)}
+.conn-dot.err{background:var(--red)}
+.conn-dot.loading{background:var(--gold);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── Farm Switcher ── */
+.farm-switcher{display:flex;gap:6px;padding-bottom:10px}
+.farm-tab{
+  flex:1;padding:6px 12px;border:0.5px solid var(--border);border-radius:20px;
+  background:transparent;color:var(--ink3);font-size:12px;font-weight:500;
+  font-family:'Mitr',sans-serif;cursor:pointer;transition:all .2s;text-align:center;
+}
+.farm-tab.active.palm{background:var(--g2);color:var(--ink);border-color:var(--g2)}
+.farm-tab.active.rubber{background:var(--r2);color:var(--ink);border-color:var(--r2)}
+
+/* ── Content area ── */
+#content{flex:1;overflow:hidden;position:relative;min-height:0}
+.page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  opacity:0;pointer-events:none;transition:opacity .18s}
+.page.active{opacity:1;pointer-events:all}
+
+/* ── Bottom Nav ── */
+#nav{
+  display:flex;padding:8px 0 calc(var(--safe-bot) + 6px);
+  background:var(--g1);border-top:0.5px solid var(--border);flex-shrink:0;
+}
+.nav-btn{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  border:none;background:transparent;color:var(--ink3);cursor:pointer;padding:4px 0;
+  transition:color .15s;
+}
+.nav-btn.active{color:var(--g4)}
+.nav-btn.active.rubber{color:var(--r4)}
+.nav-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.nav-btn span{font-size:10px;font-weight:500}
+
+/* ══════════════════════════════════════════
+   SHARED COMPONENTS
+══════════════════════════════════════════ */
+.card{background:var(--card);border:0.5px solid var(--border);
+  border-radius:14px;padding:14px 16px;backdrop-filter:blur(8px)}
+.card.rubber{background:var(--rcard);border-color:var(--rborder)}
+.card-title{font-family:'Mitr',sans-serif;font-size:13px;color:var(--g4);margin-bottom:10px}
+.card-title.rubber{color:var(--r4)}
+
+/* ── Form inputs ── */
+label{display:block;font-size:11px;color:var(--ink3);margin-bottom:3px;margin-top:10px}
+input[type=text],input[type=number],input[type=date],input[type=url],select,textarea{
+  width:100%;padding:9px 12px;background:rgba(255,255,255,.06);
+  border:0.5px solid var(--border);border-radius:8px;
+  color:var(--ink);font-size:13px;font-family:'Sarabun',sans-serif;
+  -webkit-appearance:none;outline:none;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--g3)}
+.rubber-form input:focus,.rubber-form select:focus{border-color:var(--r3)}
+select option{background:var(--g1);color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.calc-box{
+  background:rgba(45,106,79,.15);border:0.5px solid rgba(82,183,136,.3);
+  border-radius:8px;padding:10px 12px;margin-top:8px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.calc-box.rubber{background:rgba(74,124,47,.15);border-color:rgba(125,185,74,.3)}
+.calc-lbl{font-size:11px;color:var(--ink3)}
+.calc-val{font-family:'Mitr',sans-serif;font-size:16px;font-weight:600;color:var(--g4)}
+.calc-val.rubber{color:var(--r4)}
+
+/* ── Act tabs ── */
+.act-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.act-btn{
+  padding:6px 12px;border:0.5px solid var(--border);border-radius:20px;
+  background:transparent;color:var(--ink3);font-size:12px;cursor:pointer;
+  font-family:'Sarabun',sans-serif;transition:all .15s;
+}
+.act-btn.active.palm{background:var(--g2);color:var(--ink);border-color:var(--g2)}
+.act-btn.active.rubber{background:var(--r2);color:var(--ink);border-color:var(--r2)}
+
+/* ── Submit button ── */
+.btn-submit{
+  width:100%;padding:13px;border:none;border-radius:10px;
+  font-size:14px;font-weight:600;font-family:'Mitr',sans-serif;
+  cursor:pointer;margin-top:14px;letter-spacing:.3px;transition:background .15s;
+}
+.btn-submit.palm{background:var(--g2);color:var(--ink)}
+.btn-submit.palm:active{background:var(--g3)}
+.btn-submit.rubber{background:var(--r2);color:var(--ink)}
+.btn-submit.rubber:active{background:var(--r3)}
+
+/* ── Result box ── */
+.result-box{
+  background:rgba(0,0,0,.3);border:0.5px solid var(--border);border-radius:8px;
+  padding:10px 12px;margin-top:10px;font-size:11px;font-family:monospace;
+  color:var(--g4);white-space:pre-wrap;line-height:1.6;max-height:140px;
+  overflow-y:auto;display:none;
+}
+.hidden{display:none!important}
+
+/* ══════════════════════════════════════════
+   SETUP PAGE
+══════════════════════════════════════════ */
+.setup-page{padding:20px}
+.setup-section{margin-bottom:20px}
+.setup-head{
+  font-family:'Mitr',sans-serif;font-size:14px;font-weight:600;
+  margin-bottom:10px;display:flex;align-items:center;gap:8px;
+}
+.setup-head.palm{color:var(--g4)}.setup-head.rubber{color:var(--r4)}
+.setup-desc{font-size:11px;color:var(--ink3);margin-bottom:10px;line-height:1.6}
+.btn-save{
+  padding:10px 20px;border:none;border-radius:8px;font-size:13px;
+  font-family:'Mitr',sans-serif;cursor:pointer;margin-top:8px;
+}
+.btn-save.palm{background:var(--g2);color:var(--ink)}
+.btn-save.palm:active{background:var(--g3)}
+.btn-save.rubber{background:var(--r2);color:var(--ink)}
+.btn-save.rubber:active{background:var(--r3)}
+.url-status{font-size:11px;margin-top:5px;display:flex;align-items:center;gap:5px}
+.url-status.palm{color:var(--g4)}.url-status.rubber{color:var(--r4)}
+
+/* ══════════════════════════════════════════
+   MAP PAGE
+══════════════════════════════════════════ */
+#mapPage{overflow:hidden!important;position:absolute!important;inset:0}
+#mapFarmBar{
+  position:absolute;top:0;left:0;right:0;z-index:20;
+  background:var(--g1);border-bottom:0.5px solid var(--border);
+  padding:8px 12px;display:flex;gap:6px;align-items:center;
+}
+/* Palm canvas map */
+#palmMapWrap{position:absolute;inset:0;z-index:1}
+#palmMapToolbar{
+  position:absolute;top:40px;left:0;right:0;z-index:3;
+  padding:6px 10px;background:rgba(21,42,28,.95);border-bottom:0.5px solid var(--border);
+  display:flex;gap:5px;flex-wrap:wrap;
+}
+.filter-btn{
+  padding:4px 10px;border:0.5px solid var(--border);border-radius:20px;
+  background:transparent;color:var(--ink3);font-size:11px;cursor:pointer;
+  font-family:'Sarabun',sans-serif;transition:all .15s;
+}
+.filter-btn.active{background:var(--g2);color:var(--ink);border-color:var(--g2)}
+#palmMapCanvas{position:absolute;left:0;cursor:crosshair;display:block;touch-action:none;z-index:2}
+#palmTreeInfo{
+  position:absolute;bottom:0;left:0;right:0;z-index:3;
+  background:var(--g1);border-top:0.5px solid var(--border);
+  padding:10px 14px;min-height:68px;max-height:110px;overflow-y:auto;
+}
+#palmTreeInfo h4{font-size:13px;font-weight:500;color:var(--g4);margin-bottom:3px}
+#palmTreeInfo p{font-size:11px;color:var(--ink3);line-height:1.6}
+.btn-log-tree{
+  margin-top:6px;padding:7px 14px;background:var(--g2);color:var(--ink);
+  border:none;border-radius:8px;font-size:12px;font-family:'Sarabun',sans-serif;
+  cursor:pointer;font-weight:500;
+}
+
+/* Rubber Leaflet map */
+#rubberMapWrap{position:absolute;inset:0;z-index:1;display:none}
+#rubberMap{
+  position:absolute;top:40px;bottom:70px;left:0;right:0;z-index:1;
+}
+#rubberMapFilter{
+  position:absolute;bottom:0;left:0;right:0;z-index:20;height:70px;
+  background:var(--r1);border-top:0.5px solid var(--rborder);
+  padding:10px 12px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;
+}
+.rfbtn{
+  padding:4px 10px;border:0.5px solid var(--rborder);border-radius:20px;
+  background:transparent;color:var(--ink3);font-size:11px;cursor:pointer;
+  font-family:'Sarabun',sans-serif;transition:all .15s;
+}
+.rfbtn.active{background:var(--r2);color:var(--ink);border-color:var(--r2)}
+
+/* ══════════════════════════════════════════
+   FORM PAGE
+══════════════════════════════════════════ */
+.form-page{padding:12px}
+.form-label-title{
+  font-family:'Mitr',sans-serif;font-size:11px;color:var(--ink3);
+  letter-spacing:.5px;margin-bottom:8px;text-transform:uppercase;
+}
+
+/* ══════════════════════════════════════════
+   DASHBOARD PAGE
+══════════════════════════════════════════ */
+.dash-page{padding:12px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat{
+  background:rgba(45,106,79,.2);border:0.5px solid var(--border);
+  border-radius:12px;padding:12px 14px;
+}
+.stat.rubber{background:rgba(74,124,47,.2);border-color:var(--rborder)}
+.stat-lbl{font-size:10px;color:var(--ink3);margin-bottom:4px}
+.stat-val{font-family:'Mitr',sans-serif;font-size:22px;font-weight:600}
+.stat-val.green{color:var(--g3)}.stat-val.rgreen{color:var(--r3)}
+.stat-val.gold{color:var(--gold)}.stat-val.red{color:var(--red)}
+.log-item{
+  background:rgba(255,255,255,.04);border:0.5px solid var(--border);
+  border-radius:10px;padding:10px 12px;margin-bottom:8px;
+}
+.log-type{font-size:11px;font-weight:500}
+.log-type.harvest,.log-type.tap{color:var(--g4)}
+.log-type.rubber-tap{color:var(--r4)}
+.log-type.fert{color:var(--gold)}
+.log-type.prune,.log-type.spray{color:var(--amber)}
+.log-type.maintain{color:var(--sky)}
+.log-type.replant{color:var(--r3)}
+.log-meta{font-size:10px;color:var(--ink3);margin-top:3px}
+.log-amt-pos{color:var(--g3);font-weight:500;font-size:12px}
+.log-amt-neg{color:var(--amber);font-size:12px}
+.log-amt-rpos{color:var(--r3);font-weight:500;font-size:12px}
+
+/* ── Fertilizer progress ── */
+.fert-prog{margin-bottom:12px}
+.fert-prog-card{
+  background:var(--card);border:0.5px solid var(--border);
+  border-radius:12px;padding:12px 14px;margin-bottom:8px;
+}
+.fert-prog-card.rubber{background:var(--rcard);border-color:var(--rborder)}
+.fert-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.fert-name{font-size:12px;font-weight:500;color:var(--g4)}
+.fert-name.rubber{color:var(--r4)}
+.fert-pct{font-family:'Mitr',sans-serif;font-size:18px;font-weight:600;color:var(--gold)}
+.fert-track{height:7px;background:rgba(255,255,255,.07);border-radius:20px;overflow:hidden;margin-bottom:6px}
+.fert-bar{height:100%;border-radius:20px;transition:width 1.2s cubic-bezier(.34,1.56,.64,1)}
+.fert-bar.palm{background:linear-gradient(90deg,var(--g2),var(--gold))}
+.fert-bar.rubber{background:linear-gradient(90deg,var(--r2),var(--gold))}
+.fert-detail{display:flex;justify-content:space-between;font-size:10px;color:var(--ink3)}
+
+/* ── Section divider ── */
+.sec{
+  font-family:'Mitr',sans-serif;font-size:12px;color:var(--ink3);
+  letter-spacing:.5px;margin:14px 0 8px;display:flex;align-items:center;gap:8px;
+}
+.sec::after{content:'';flex:1;height:1px;background:var(--border)}
+.btn-refresh{
+  padding:5px 12px;background:transparent;border:0.5px solid var(--border);
+  color:var(--ink3);border-radius:20px;font-size:11px;cursor:pointer;
+  font-family:'Sarabun',sans-serif;transition:all .2s;
+}
+.btn-refresh:hover{border-color:var(--g3);color:var(--g3)}
+.btn-refresh.rubber:hover{border-color:var(--r3);color:var(--r3)}
+
+/* ── Toast ── */
+#toast{
+  position:fixed;bottom:calc(var(--safe-bot) + 70px);left:50%;
+  transform:translateX(-50%) translateY(10px);
+  background:var(--g2);color:var(--ink);padding:9px 18px;border-radius:20px;
+  font-size:12px;opacity:0;transition:all .3s;pointer-events:none;
+  white-space:nowrap;z-index:9999;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.rubber{background:var(--r2)}
+
+/* ── Photo ── */
+.photo-zone{
+  border:1px dashed var(--border);border-radius:8px;padding:12px;
+  text-align:center;cursor:pointer;margin-top:4px;
+  color:var(--ink3);font-size:12px;
+}
+.photo-preview{width:100%;max-height:150px;object-fit:cover;border-radius:8px;margin-top:8px;display:none}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ════ HEADER ════ -->
+  <div id="header">
+    <div class="header-top">
+      <div>
+        <h1 id="appTitle">🌿 สวน<span>ลุงสน</span></h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span id="onlineStatus" style="font-size:10px;color:var(--ink3)">—</span>
+        <div class="conn-dot" id="connDot"></div>
+      </div>
+    </div>
+    <div class="farm-switcher">
+      <button class="farm-tab active palm" id="ft-palm" onclick="switchFarm('palm')">🌴 ปาล์ม</button>
+      <button class="farm-tab rubber" id="ft-rubber" onclick="switchFarm('rubber')">🌿 ยางพารา</button>
+    </div>
+  </div>
+
+  <!-- ════ CONTENT ════ -->
+  <div id="content">
+
+    <!-- ── MAP PAGE ── -->
+    <div class="page" id="mapPage">
+      <!-- Map farm label bar -->
+      <div id="mapFarmBar" style="position:absolute;top:0;left:0;right:0;z-index:20;
+        background:var(--g1);border-bottom:0.5px solid var(--border);
+        padding:7px 14px;display:flex;align-items:center;justify-content:space-between">
+        <span id="mapBarLabel" style="font-family:'Mitr',sans-serif;font-size:13px;color:var(--g4)">🌴 แผนที่ปาล์ม</span>
+        <span id="mapTreeCount" style="font-size:10px;color:var(--ink3)"></span>
+      </div>
+
+      <!-- Palm Canvas Map -->
+      <div id="palmMapWrap">
+        <div id="palmMapToolbar">
+          <button class="filter-btn active" onclick="setPalmFilter('all',this)">ทั้งหมด</button>
+          <button class="filter-btn" onclick="setPalmFilter('A',this)">Zone A</button>
+          <button class="filter-btn" onclick="setPalmFilter('B',this)">Zone B</button>
+          <button class="filter-btn" onclick="setPalmFilter('repair',this)">รอซ่อม</button>
+        </div>
+        <canvas id="palmMapCanvas"></canvas>
+        <div id="palmTreeInfo">
+          <h4>แตะต้นปาล์มเพื่อดูข้อมูล</h4>
+          <p>Zone A (52 ต้น) · Zone B (125 ต้น)</p>
+        </div>
+      </div>
+      <!-- Rubber Leaflet Map -->
+      <div id="rubberMapWrap">
+        <div id="rubberMap"></div>
+        <div id="rubberMapFilter">
+          <button class="rfbtn active" onclick="setRubberFilter('all',this)">ทั้งหมด</button>
+          <button class="rfbtn" onclick="setRubberFilter('repair',this)">ต้องซ่อม</button>
+          <button class="rfbtn" onclick="setRubberFilter('ok',this)">ปกติ</button>
+          <button class="rfbtn" onclick="setRubberFilter('H',this)">หัวแถว</button>
+          <button class="rfbtn" onclick="setRubberFilter('T',this)">ท้ายแถว</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── FORM PAGE ── -->
+    <div class="page" id="formPage">
+      <div class="form-page">
+
+        <!-- ════ PALM FORM ════ -->
+        <div id="palmForm">
+          <!-- Selected tree banner -->
+          <div id="palmTreeBanner" class="card hidden" style="margin-bottom:10px">
+            <div style="font-size:10px;color:var(--ink3)">บันทึกสำหรับต้น</div>
+            <div id="palmBannerName" style="font-size:15px;font-weight:500;color:var(--g4)">—</div>
+            <div id="palmBannerZone" style="font-size:11px;color:var(--ink3)">—</div>
+          </div>
+
+          <div class="form-label-title">ประเภทกิจกรรม (ปาล์ม)</div>
+          <div class="act-tabs">
+            <button class="act-btn active palm" onclick="setPalmAct('harvest',this)">🌿 เก็บเกี่ยว</button>
+            <button class="act-btn palm" onclick="setPalmAct('fertilize',this)">🌱 ใส่ปุ๋ย</button>
+            <button class="act-btn palm" onclick="setPalmAct('prune',this)">✂️ ตัดแต่ง</button>
+            <button class="act-btn palm" onclick="setPalmAct('maintain',this)">🔧 ดูแล</button>
+          </div>
+
+          <label>รหัสแผนงาน</label>
+          <select id="pPlanRef" onchange="updatePalmHint()"></select>
+          <div id="pPlanHint" style="font-size:10px;color:var(--ink3);margin-top:3px;font-style:italic"></div>
+
+          <label>โซนพื้นที่</label>
+          <select id="pZone" onchange="palmRecalc()">
+            <option value="ปาล์มเล็ก">Zone A — ปาล์มเล็ก (52 ต้น)</option>
+            <option value="ปาล์มใหญ่">Zone B — ปาล์มใหญ่ (125 ต้น)</option>
+            <option value="ทั้งหมด">ทั้งสวน (177 ต้น)</option>
+          </select>
+
+          <!-- Harvest -->
+          <div id="palmHarvestF">
+            <div class="grid2">
+              <div><label>น้ำหนัก (กก.)</label><input type="number" id="phW" placeholder="0" step="0.5" oninput="palmRecalc()"></div>
+              <div><label>ราคา/กก.</label><input type="number" id="phP" placeholder="8.50" step="0.25" oninput="palmRecalc()"></div>
+            </div>
+            <div class="grid2">
+              <div><label>ค่าแรง/กก.</label><input type="number" id="phL" placeholder="1.00" value="1" step="0.25" oninput="palmRecalc()"></div>
+              <div><label>ค่าใช้จ่ายอื่น</label><input type="number" id="phO" placeholder="0" oninput="palmRecalc()"></div>
+            </div>
+            <div class="calc-box"><span class="calc-lbl">รายได้รวม</span><span class="calc-val" id="phRev">0 บาท</span></div>
+            <div class="calc-box" style="margin-top:6px"><span class="calc-lbl">กำไรสุทธิ</span><span class="calc-val" id="phProfit">0 บาท</span></div>
+          </div>
+
+          <!-- Fertilize -->
+          <div id="palmFertF" class="hidden">
+            <div class="act-tabs" id="palmFertTypeTabs" style="margin-top:8px">
+              <button class="act-btn active palm" onclick="setPalmFertType('main',this)">ปุ๋ยหลัก</button>
+              <button class="act-btn palm" onclick="setPalmFertType('secondary',this)">ธาตุรอง</button>
+              <button class="act-btn palm" onclick="setPalmFertType('micro',this)">ธาตุเสริม</button>
+            </div>
+            <div id="pFertHint" style="font-size:10px;color:var(--ink3);padding:6px 10px;background:rgba(255,255,255,.04);border-radius:6px;border-left:2px solid var(--g3);margin-bottom:8px"></div>
+            <div class="grid2">
+              <div><label id="pfPTLbl">ปุ๋ยรอบนี้ (กก./ต้น)</label><input type="number" id="pfPT" placeholder="3" step="0.5" oninput="palmRecalc()"></div>
+              <div><label id="pfBPLbl">ราคา (บาท/กระสอบ)</label><input type="number" id="pfBP" placeholder="850" oninput="palmRecalc()"></div>
+            </div>
+            <div id="pfAccumWrap"><label>สะสมแล้วปีนี้ (กก./ต้น)</label><input type="number" id="pfAc" placeholder="0" step="0.5" oninput="palmRecalc()"></div>
+            <div class="calc-box"><span class="calc-lbl">ต้นทุนปุ๋ยรอบนี้</span><span class="calc-val" id="pfCost">— บาท</span></div>
+            <div class="calc-box" style="margin-top:6px"><span class="calc-lbl">คงเหลือปีนี้</span><span class="calc-val" id="pfRemain">— กก./ต้น</span></div>
+          </div>
+
+          <!-- Prune -->
+          <div id="palmPruneF" class="hidden">
+            <div class="grid2">
+              <div><label>จำนวนต้นที่ตัด</label><input type="number" id="ppT" placeholder="0" oninput="palmRecalc()"></div>
+              <div><label>ค่าแรง/ต้น (บาท)</label><input type="number" id="ppR" placeholder="15" oninput="palmRecalc()"></div>
+            </div>
+            <div><label>ค่าอุปกรณ์/อื่น (บาท)</label><input type="number" id="ppE" placeholder="0" oninput="palmRecalc()"></div>
+            <div class="calc-box"><span class="calc-lbl">ต้นทุนรวม</span><span class="calc-val" id="ppCost">— บาท</span></div>
+          </div>
+
+          <!-- Maintain -->
+          <div id="palmMaintainF" class="hidden">
+            <div class="grid2">
+              <div><label>แรงงาน (คน)</label><input type="number" id="pmW" placeholder="1" oninput="palmRecalc()"></div>
+              <div><label>ค่าแรง/คน/วัน</label><input type="number" id="pmD" placeholder="350" oninput="palmRecalc()"></div>
+            </div>
+            <div class="grid2">
+              <div><label>จำนวนวัน</label><input type="number" id="pmDy" placeholder="1" value="1" oninput="palmRecalc()"></div>
+              <div><label>ค่าวัสดุ (บาท)</label><input type="number" id="pmM" placeholder="0" oninput="palmRecalc()"></div>
+            </div>
+            <div class="calc-box"><span class="calc-lbl">ต้นทุนรวม</span><span class="calc-val" id="pmCost">— บาท</span></div>
+          </div>
+
+          <!-- Common fields -->
+          <div style="margin-top:12px;border-top:0.5px solid var(--border);padding-top:10px">
+            <div class="grid2">
+              <div><label>ผู้บันทึก</label><input type="text" id="pWorker" value="สน"></div>
+              <div><label>วันที่</label><input type="date" id="pDate"></div>
+            </div>
+            <label>หมายเหตุ</label>
+            <input type="text" id="pNote" placeholder="บันทึกเพิ่มเติม">
+            <label>รูปภาพ</label>
+            <div class="photo-zone" onclick="document.getElementById('pPhoto').click()">
+              📷 แตะเพื่อถ่ายรูป
+              <img id="pPhotoPreview" class="photo-preview">
+            </div>
+            <input type="file" id="pPhoto" accept="image/*" capture="environment" style="display:none" onchange="previewPhoto('pPhoto','pPhotoPreview')">
+          </div>
+          <button class="btn-submit palm" onclick="submitPalmForm()">บันทึกลง Google Sheet 🌴</button>
+          <div id="pResult" class="result-box"></div>
+        </div>
+
+        <!-- ════ RUBBER FORM ════ -->
+        <div id="rubberForm" class="hidden rubber-form">
+          <div class="form-label-title" style="color:var(--r4)">ประเภทกิจกรรม (ยางพารา)</div>
+          <div class="act-tabs">
+            <button class="act-btn active rubber" onclick="setRubberAct('tap',this)">🌿 กรีดยาง</button>
+            <button class="act-btn rubber" onclick="setRubberAct('fertilize',this)">🌱 ใส่ปุ๋ย</button>
+            <button class="act-btn rubber" onclick="setRubberAct('spray',this)">💉 ฉีดพ่น</button>
+            <button class="act-btn rubber" onclick="setRubberAct('maintain',this)">🔧 ดูแล</button>
+            <button class="act-btn rubber" onclick="setRubberAct('replant',this)">🌱 ปลูกซ่อม</button>
+          </div>
+
+          <label>รหัสแผนงาน</label>
+          <select id="rPlanRef" onchange="updateRubberHint()"></select>
+          <div id="rPlanHint" style="font-size:10px;color:var(--ink3);margin-top:3px;font-style:italic"></div>
+
+          <!-- Tap -->
+          <div id="rubberTapF">
+            <div class="grid2">
+              <div><label>น้ำหนักยาง (กก.)</label><input type="number" id="rtW" placeholder="0" step="0.5" oninput="rubberRecalc()"></div>
+              <div><label>ราคาขาย/กก.</label><input type="number" id="rtP" placeholder="60" step="0.5" oninput="rubberRecalc()"></div>
+            </div>
+            <div class="grid2">
+              <div><label>ค่าแรงกรีด/กก.</label><input type="number" id="rtL" placeholder="10" step="0.5" oninput="rubberRecalc()"></div>
+              <div><label>ค่าใช้จ่ายอื่น</label><input type="number" id="rtO" placeholder="0" oninput="rubberRecalc()"></div>
+            </div>
+            <div class="calc-box rubber"><span class="calc-lbl">รายได้รวม</span><span class="calc-val rubber" id="rtRev">0 บาท</span></div>
+            <div class="calc-box rubber" style="margin-top:6px"><span class="calc-lbl">กำไรสุทธิ</span><span class="calc-val rubber" id="rtProfit">0 บาท</span></div>
+          </div>
+
+          <!-- Fertilize -->
+          <div id="rubberFertF" class="hidden">
+            <div class="act-tabs" id="rubberFertTypeTabs" style="margin-top:8px">
+              <button class="act-btn active rubber" onclick="setRubberFertType('main',this)">ปุ๋ยหลัก</button>
+              <button class="act-btn rubber" onclick="setRubberFertType('secondary',this)">ธาตุรอง</button>
+              <button class="act-btn rubber" onclick="setRubberFertType('micro',this)">ธาตุเสริม</button>
+            </div>
+            <div id="rFertHint" style="font-size:10px;color:var(--ink3);padding:6px 10px;background:rgba(255,255,255,.04);border-radius:6px;border-left:2px solid var(--r3);margin-bottom:8px"></div>
+            <div class="grid2">
+              <div><label id="rfPTLbl">ปุ๋ยรอบนี้ (กก./ต้น)</label><input type="number" id="rfPT" placeholder="2" step="0.5" oninput="rubberRecalc()"></div>
+              <div><label id="rfBPLbl">ราคา (บาท/กระสอบ)</label><input type="number" id="rfBP" placeholder="800" oninput="rubberRecalc()"></div>
+            </div>
+            <div id="rfAccumWrap"><label>สะสมแล้วปีนี้ (กก./ต้น)</label><input type="number" id="rfAc" placeholder="0" step="0.5" oninput="rubberRecalc()"></div>
+            <div class="calc-box rubber"><span class="calc-lbl">ต้นทุนปุ๋ยรอบนี้</span><span class="calc-val rubber" id="rfCost">— บาท</span></div>
+            <div class="calc-box rubber" style="margin-top:6px"><span class="calc-lbl">คงเหลือปีนี้</span><span class="calc-val rubber" id="rfRemain">— กก./ต้น</span></div>
+          </div>
+
+          <!-- Spray -->
+          <div id="rubberSprayF" class="hidden">
+            <label>ประเภทยา/สารเคมี</label>
+            <select id="rsType" onchange="rubberRecalc()">
+              <option value="กันเชื้อรา">กันเชื้อรา (Ridomil/Mancozeb)</option>
+              <option value="ยาเร่งน้ำยาง">ยาเร่งน้ำยาง (Ethephon)</option>
+              <option value="กำจัดวัชพืช">กำจัดวัชพืช</option>
+              <option value="ปุ๋ยทางใบ">ปุ๋ยทางใบ</option>
+              <option value="อื่นๆ">อื่นๆ</option>
+            </select>
+            <div class="grid2">
+              <div><label>จำนวนต้นที่ฉีด</label><input type="number" id="rsT" placeholder="0" oninput="rubberRecalc()"></div>
+              <div><label>ค่าสารเคมี (บาท)</label><input type="number" id="rsChem" placeholder="0" oninput="rubberRecalc()"></div>
+            </div>
+            <div class="grid2">
+              <div><label>แรงงาน (คน)</label><input type="number" id="rsW" placeholder="1" oninput="rubberRecalc()"></div>
+              <div><label>ค่าแรง/คน/วัน</label><input type="number" id="rsWage" placeholder="350" oninput="rubberRecalc()"></div>
+            </div>
+            <div class="calc-box rubber"><span class="calc-lbl">ต้นทุนรวม</span><span class="calc-val rubber" id="rsCost">— บาท</span></div>
+          </div>
+
+          <!-- Maintain -->
+          <div id="rubberMaintainF" class="hidden">
+            <div class="grid2">
+              <div><label>แรงงาน (คน)</label><input type="number" id="rmW" placeholder="1" oninput="rubberRecalc()"></div>
+              <div><label>ค่าแรง/คน/วัน</label><input type="number" id="rmD" placeholder="350" oninput="rubberRecalc()"></div>
+            </div>
+            <div class="grid2">
+              <div><label>จำนวนวัน</label><input type="number" id="rmDy" placeholder="1" value="1" oninput="rubberRecalc()"></div>
+              <div><label>ค่าวัสดุ (บาท)</label><input type="number" id="rmM" placeholder="0" oninput="rubberRecalc()"></div>
+            </div>
+            <div class="calc-box rubber"><span class="calc-lbl">ต้นทุนรวม</span><span class="calc-val rubber" id="rmCost">— บาท</span></div>
+          </div>
+
+          <!-- Replant -->
+          <div id="rubberReplantF" class="hidden">
+            <div class="grid2">
+              <div><label>จำนวนต้นปลูกซ่อม</label><input type="number" id="rrN" placeholder="0" oninput="rubberRecalc()"></div>
+              <div><label>ราคาพันธุ์/ต้น (บาท)</label><input type="number" id="rrPrice" placeholder="80" oninput="rubberRecalc()"></div>
+            </div>
+            <div><label>ค่าแรง/ค่าขุดหลุม (บาท)</label><input type="number" id="rrLabor" placeholder="0" oninput="rubberRecalc()"></div>
+            <div class="calc-box rubber"><span class="calc-lbl">ต้นทุนรวม</span><span class="calc-val rubber" id="rrCost">— บาท</span></div>
+          </div>
+
+          <!-- Common fields -->
+          <div style="margin-top:12px;border-top:0.5px solid var(--rborder);padding-top:10px">
+            <div class="grid2">
+              <div><label>ผู้บันทึก</label><input type="text" id="rWorker" value="สน"></div>
+              <div><label>วันที่</label><input type="date" id="rDate"></div>
+            </div>
+            <label>หมายเหตุ</label>
+            <input type="text" id="rNote" placeholder="บันทึกเพิ่มเติม">
+            <label>รูปภาพ</label>
+            <div class="photo-zone" onclick="document.getElementById('rPhoto').click()">
+              📷 แตะเพื่อถ่ายรูป
+              <img id="rPhotoPreview" class="photo-preview">
+            </div>
+            <input type="file" id="rPhoto" accept="image/*" capture="environment" style="display:none" onchange="previewPhoto('rPhoto','rPhotoPreview')">
+          </div>
+          <button class="btn-submit rubber" onclick="submitRubberForm()">บันทึกลง Google Sheet 🌿</button>
+          <div id="rResult" class="result-box"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD PAGE ── -->
+    <div class="page" id="dashPage">
+      <div class="dash-page">
+
+        <!-- ════ PALM DASHBOARD ════ -->
+        <div id="palmDash">
+          <div class="stat-grid">
+            <div class="stat"><div class="stat-lbl">รายได้รวม</div><div class="stat-val green" id="pds_rev">—</div></div>
+            <div class="stat"><div class="stat-lbl">กำไรสุทธิ</div><div class="stat-val" id="pds_profit">—</div></div>
+            <div class="stat"><div class="stat-lbl">ผลผลิตรวม</div><div class="stat-val gold" id="pds_wt">—</div></div>
+            <div class="stat"><div class="stat-lbl">บันทึก</div><div class="stat-val" id="pds_cnt">—</div></div>
+          </div>
+
+          <div class="sec">ความคืบหน้าปุ๋ย (เป้า 9 กก./ต้น/ปี)</div>
+          <div class="fert-prog">
+            <div class="fert-prog-card">
+              <div class="fert-hdr"><span class="fert-name">Zone A — ปาล์มเล็ก (52 ต้น)</span><span class="fert-pct" id="pfA_pct">—%</span></div>
+              <div class="fert-track"><div class="fert-bar palm" id="pfA_bar" style="width:0%"></div></div>
+              <div class="fert-detail"><span id="pfA_done">— กก. ใส่แล้ว</span><span id="pfA_rem">คงเหลือ —</span></div>
+            </div>
+            <div class="fert-prog-card">
+              <div class="fert-hdr"><span class="fert-name">Zone B — ปาล์มใหญ่ (125 ต้น)</span><span class="fert-pct" id="pfB_pct">—%</span></div>
+              <div class="fert-track"><div class="fert-bar palm" id="pfB_bar" style="width:0%"></div></div>
+              <div class="fert-detail"><span id="pfB_done">— กก. ใส่แล้ว</span><span id="pfB_rem">คงเหลือ —</span></div>
+            </div>
+          </div>
+
+          <div class="sec">กิจกรรมล่าสุด (ปาล์ม) <button class="btn-refresh" onclick="loadPalmDash()">↻</button></div>
+          <div id="pLogList"><div style="text-align:center;padding:20px;color:var(--ink3);font-size:12px">โหลดข้อมูล...</div></div>
+        </div>
+
+        <!-- ════ RUBBER DASHBOARD ════ -->
+        <div id="rubberDash" class="hidden">
+          <div class="stat-grid">
+            <div class="stat rubber"><div class="stat-lbl">รายได้รวม</div><div class="stat-val rgreen" id="rds_rev">—</div></div>
+            <div class="stat rubber"><div class="stat-lbl">กำไรสุทธิ</div><div class="stat-val" id="rds_profit">—</div></div>
+            <div class="stat rubber"><div class="stat-lbl">น้ำหนักยางรวม</div><div class="stat-val gold" id="rds_wt">—</div></div>
+            <div class="stat rubber"><div class="stat-lbl">บันทึก</div><div class="stat-val" id="rds_cnt">—</div></div>
+          </div>
+
+          <div class="sec" style="color:var(--r4)">ความคืบหน้าปุ๋ยยาง (เป้า 6 กก./ต้น/ปี)</div>
+          <div class="fert-prog">
+            <div class="fert-prog-card rubber">
+              <div class="fert-hdr"><span class="fert-name rubber">ปุ๋ยหลัก — ยางทั้งสวน</span><span class="fert-pct" id="rfF_pct">—%</span></div>
+              <div class="fert-track"><div class="fert-bar rubber" id="rfF_bar" style="width:0%"></div></div>
+              <div class="fert-detail"><span id="rfF_done">— กก./ต้น ใส่แล้ว</span><span id="rfF_rem">คงเหลือ —</span></div>
+            </div>
+          </div>
+
+          <div class="sec" style="color:var(--r4)">กิจกรรมล่าสุด (ยางพารา) <button class="btn-refresh rubber" onclick="loadRubberDash()">↻</button></div>
+          <div id="rLogList"><div style="text-align:center;padding:20px;color:var(--ink3);font-size:12px">โหลดข้อมูล...</div></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── SETUP PAGE ── -->
+    <div class="page active" id="setupPage">
+      <div class="setup-page">
+
+        <!-- Palm Setup -->
+        <div class="setup-section card">
+          <div class="setup-head palm">🌴 สวนปาล์ม — ตั้งค่า API</div>
+          <div class="setup-desc">ใส่ Apps Script URL ของสวนปาล์ม เพื่อเชื่อมข้อมูล Google Sheet</div>
+          <label>Palm Apps Script URL</label>
+          <input type="url" id="palmApiInput" placeholder="https://script.google.com/macros/s/…/exec"
+            style="font-size:11px;font-family:monospace">
+          <div class="url-status palm" id="palmUrlStatus"></div>
+          <button class="btn-save palm" onclick="savePalmApi()">บันทึก URL ปาล์ม</button>
+        </div>
+
+        <!-- Rubber Setup -->
+        <div class="setup-section card" style="margin-top:12px">
+          <div class="setup-head rubber">🌿 สวนยางพารา — ตั้งค่า API</div>
+          <div class="setup-desc">ใส่ Apps Script URL ของสวนยางพารา เพื่อเชื่อมข้อมูล Google Sheet</div>
+          <label>Rubber Apps Script URL</label>
+          <input type="url" id="rubberApiInput" placeholder="https://script.google.com/macros/s/…/exec"
+            style="font-size:11px;font-family:monospace">
+          <div class="url-status rubber" id="rubberUrlStatus"></div>
+          <button class="btn-save rubber" onclick="saveRubberApi()">บันทึก URL ยางพารา</button>
+        </div>
+
+        <!-- About -->
+        <div style="text-align:center;padding:20px;font-size:11px;color:var(--ink3)">
+          🌿 สวนลุงสน · ระบบบริหารจัดการสวน · 2026
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- ════ BOTTOM NAV ════ -->
+  <nav id="nav">
+    <button class="nav-btn" id="nb-map" onclick="showPage('map')">
+      <svg viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7z"/><path d="M9 4v13M15 7v13"/></svg>
+      <span>แผนที่</span>
+    </button>
+    <button class="nav-btn" id="nb-form" onclick="showPage('form')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8M8 8h8M8 16h5"/></svg>
+      <span>บันทึก</span>
+    </button>
+    <button class="nav-btn" id="nb-dash" onclick="showPage('dash')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg>
+      <span>รายงาน</span>
+    </button>
+    <button class="nav-btn active" id="nb-setup" onclick="showPage('setup')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      <span>ตั้งค่า</span>
+    </button>
+  </nav>
+
+</div><!-- /app -->
+
+<div id="toast"></div>
+
+<!-- ════ LEAFLET JS ════ -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// ══════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════
+let PALM_API  = localStorage.getItem('palmApiUrl')   || '';
+let RUBBER_API = localStorage.getItem('rubberApiUrl') || '';
+let currentFarm = 'palm';
+let currentPage = 'setup';
+
+// Palm map state
+let palmData = [], palmFilter = 'all', palmSelected = null;
+let palmCvs, palmCtx, palmW = 0, palmH = 0;
+let selectedTreeForForm = null;
+
+// Rubber map state
+let rubberMap = null, rubberMarkers = [], rubberFilter = 'all';
+let rubberMapInited = false;
+
+// ══════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════
+window.addEventListener('load', () => {
+  if (PALM_API)   document.getElementById('palmApiInput').value   = PALM_API;
+  if (RUBBER_API) document.getElementById('rubberApiInput').value = RUBBER_API;
+  updateUrlStatus();
+  initPalmForm();
+  initRubberForm();
+
+  window.addEventListener('online',  () => setConn(true));
+  window.addEventListener('offline', () => setConn(false));
+  setConn(navigator.onLine);
+
+  // Register Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW:', err));
+  }
+
+  // Start on form if already configured, else setup
+  if (PALM_API || RUBBER_API) {
+    showPage('form');
+    if (PALM_API)   { loadPalmMapData(); }
+    if (RUBBER_API) { /* rubber map loads on demand */ }
+  } else {
+    showPage('setup');
+  }
+});
+
+// ══════════════════════════════════════════
+// CONNECTIVITY
+// ══════════════════════════════════════════
+function setConn(ok) {
+  const d = document.getElementById('connDot');
+  const s = document.getElementById('onlineStatus');
+  d.className = 'conn-dot ' + (ok ? 'ok' + (currentFarm === 'rubber' ? ' rubber' : '') : 'err');
+  s.textContent = ok ? 'ออนไลน์' : 'ออฟไลน์';
+}
+
+// ══════════════════════════════════════════
+// FARM SWITCH
+// ══════════════════════════════════════════
+function switchFarm(farm) {
+  currentFarm = farm;
+  document.getElementById('ft-palm').className   = 'farm-tab palm'   + (farm==='palm'   ? ' active' : '');
+  document.getElementById('ft-rubber').className = 'farm-tab rubber' + (farm==='rubber' ? ' active' : '');
+  document.querySelectorAll('.nav-btn.active').forEach(b => b.classList.toggle('rubber', farm==='rubber'));
+  // Update map bar label
+  const mbl = document.getElementById('mapBarLabel');
+  if (mbl) mbl.textContent = farm==='palm' ? '🌴 แผนที่ปาล์ม' : '🌿 แผนที่ยางพารา';
+  // Update page content
+  if (currentPage === 'map')  updateMapForFarm();
+  if (currentPage === 'form') updateFormForFarm();
+  if (currentPage === 'dash') updateDashForFarm();
+}
+
+// ══════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════
+function showPage(p) {
+  currentPage = p;
+  const pageMap = { map:'mapPage', form:'formPage', dash:'dashPage', setup:'setupPage' };
+  const nbMap   = { map:'nb-map', form:'nb-form', dash:'nb-dash', setup:'nb-setup' };
+
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+
+  document.getElementById(pageMap[p]).classList.add('active');
+  const nb = document.getElementById(nbMap[p]);
+  if (nb) {
+    nb.classList.add('active');
+    if (currentFarm === 'rubber') nb.classList.add('rubber');
+  }
+
+  // Scroll to top
+  const activePage = document.getElementById(pageMap[p]);
+  if (activePage) activePage.scrollTop = 0;
+
+  if (p === 'map')  setTimeout(() => updateMapForFarm(), 100);
+  if (p === 'form') updateFormForFarm();
+  if (p === 'dash') updateDashForFarm();
+}
+
+// ══════════════════════════════════════════
+// SETUP
+// ══════════════════════════════════════════
+function savePalmApi() {
+  const u = document.getElementById('palmApiInput').value.trim();
+  if (!u) { toast('กรุณาใส่ URL'); return; }
+  PALM_API = u; localStorage.setItem('palmApiUrl', u);
+  updateUrlStatus();
+  toast('✓ บันทึก Palm URL แล้ว');
+  loadPalmMapData();
+}
+
+function saveRubberApi() {
+  const u = document.getElementById('rubberApiInput').value.trim();
+  if (!u) { toast('กรุณาใส่ URL', 'rubber'); return; }
+  RUBBER_API = u; localStorage.setItem('rubberApiUrl', u);
+  updateUrlStatus();
+  toast('✓ บันทึก Rubber URL แล้ว', 'rubber');
+}
+
+function updateUrlStatus() {
+  const ps = document.getElementById('palmUrlStatus');
+  const rs = document.getElementById('rubberUrlStatus');
+  ps.textContent = PALM_API   ? '✓ เชื่อมต่อแล้ว' : 'ยังไม่ได้ตั้งค่า';
+  rs.textContent = RUBBER_API ? '✓ เชื่อมต่อแล้ว' : 'ยังไม่ได้ตั้งค่า';
+}
+
+// ══════════════════════════════════════════
+// MAP — FARM SWITCHER
+// ══════════════════════════════════════════
+function updateMapForFarm() {
+  const pw  = document.getElementById('palmMapWrap');
+  const rw  = document.getElementById('rubberMapWrap');
+  const lbl = document.getElementById('mapBarLabel');
+  const cnt = document.getElementById('mapTreeCount');
+  if (currentFarm === 'palm') {
+    pw.style.display = ''; rw.style.display = 'none';
+    if (lbl) lbl.style.color = 'var(--g4)';
+    if (cnt && palmData.length) cnt.textContent = palmData.filter(p=>p.Zone!=='Other').length + ' ต้น';
+    requestAnimationFrame(() => requestAnimationFrame(initPalmMap));
+  } else {
+    pw.style.display = 'none'; rw.style.display = '';
+    if (lbl) lbl.style.color = 'var(--r4)';
+    const repairN = RUBBER_TREES.filter(t=>t.repair).length;
+    if (cnt) cnt.textContent = RUBBER_TREES.length + ' ต้น · ต้องซ่อม ' + repairN;
+    initRubberMap();
+  }
+}
+
+// ══════════════════════════════════════════
+// PALM MAP (Canvas)
+// ══════════════════════════════════════════
+async function loadPalmMapData() {
+  if (!PALM_API) return;
+  try {
+    const r = await fetch(PALM_API + '?action=map');
+    const j = await r.json();
+    if (j.status === 'ok') {
+      palmData = j.data;
+      const mc = document.getElementById('mapTreeCount');
+      if (mc) mc.textContent = palmData.filter(p=>p.Zone!=='Other').length + ' ต้น';
+      if (currentPage === 'map' && currentFarm === 'palm' && palmCtx) drawPalmMap();
+    }
+  } catch(e) { console.log('palm map err', e); }
+}
+
+function initPalmMap() {
+  palmCvs = document.getElementById('palmMapCanvas');
+  const toolbar = document.getElementById('palmMapToolbar');
+  const info    = document.getElementById('palmTreeInfo');
+  const header  = document.getElementById('header');
+  const nav     = document.getElementById('nav');
+
+  const toolH   = toolbar ? toolbar.getBoundingClientRect().height : 40;
+  const infoH   = info    ? info.getBoundingClientRect().height    : 72;
+  const headerH = header  ? header.getBoundingClientRect().height  : 68;
+  const navH    = nav     ? nav.getBoundingClientRect().height     : 56;
+  const contentH = window.innerHeight - headerH - navH;
+
+  palmW = window.innerWidth;
+  palmH = Math.max(100, contentH - toolH - infoH);
+
+  palmCvs.style.top    = (44 + toolH - 44) + 'px'; // below toolbar
+  palmCvs.style.width  = palmW + 'px';
+  palmCvs.style.height = palmH + 'px';
+  palmCvs.width  = palmW;
+  palmCvs.height = palmH;
+  palmCtx = palmCvs.getContext('2d');
+
+  if (palmData.length) drawPalmMap(); else drawPalmPlaceholder();
+
+  const nc = palmCvs.cloneNode(false);
+  palmCvs.parentNode.replaceChild(nc, palmCvs);
+  palmCvs = nc;
+  palmCtx = palmCvs.getContext('2d');
+  if (palmData.length) drawPalmMap(); else drawPalmPlaceholder();
+
+  palmCvs.addEventListener('click', onPalmClick);
+  palmCvs.addEventListener('touchend', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    onPalmClick({ clientX: t.clientX, clientY: t.clientY });
+  }, { passive: false });
+}
+
+function drawPalmPlaceholder() {
+  if (!palmCtx) return;
+  palmCtx.fillStyle = 'rgba(45,106,79,.1)'; palmCtx.fillRect(0,0,palmW,palmH);
+  palmCtx.fillStyle = 'rgba(149,213,178,.5)'; palmCtx.font = '13px Sarabun';
+  palmCtx.textAlign = 'center'; palmCtx.textBaseline = 'middle';
+  palmCtx.fillText(PALM_API ? 'กำลังโหลด...' : 'ตั้งค่า URL ก่อน', palmW/2, palmH/2);
+}
+
+function getPalmBounds() {
+  const pts = palmData.filter(p => p.Zone !== 'Other');
+  if (!pts.length) return null;
+  const lats = pts.map(p => +p.Latitude), lons = pts.map(p => +p.Longitude);
+  return { minLat:Math.min(...lats), maxLat:Math.max(...lats), minLon:Math.min(...lons), maxLon:Math.max(...lons) };
+}
+
+function palmToXY(lat, lon, b) {
+  const pad = 0.06, dLon = b.maxLon-b.minLon||.001, dLat = b.maxLat-b.minLat||.001;
+  return {
+    x: (lon-b.minLon)/dLon*(palmW*(1-2*pad))+palmW*pad,
+    y: (1-(lat-b.minLat)/dLat)*(palmH*(1-2*pad))+palmH*pad
+  };
+}
+
+function palmPtColor(p) {
+  if (p.Status==='รอปลูกซ่อม') return '#e76f51';
+  if (p.Type==='Manual Point')  return '#6c757d';
+  if (p.Type==='Actual (H)')    return '#52b788';
+  if (p.Type==='Actual (T)')    return '#e9c46a';
+  return '#95d5b2';
+}
+
+function isPalmVisible(p) {
+  if (palmFilter==='all') return true;
+  if (palmFilter==='A') return p.Zone==='A';
+  if (palmFilter==='B') return p.Zone==='B';
+  if (palmFilter==='repair') return p.Status==='รอปลูกซ่อม';
+  return true;
+}
+
+function convexHull(pts) {
+  if (pts.length<3) return pts;
+  pts.sort((a,b)=>a.x-b.x||a.y-b.y);
+  const cross=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+  const lower=[]; for(const p of pts){while(lower.length>=2&&cross(lower[lower.length-2],lower[lower.length-1],p)<=0)lower.pop();lower.push(p);}
+  const upper=[]; for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(upper.length>=2&&cross(upper[upper.length-2],upper[upper.length-1],p)<=0)upper.pop();upper.push(p);}
+  upper.pop();lower.pop(); return lower.concat(upper);
+}
+
+function drawPalmMap() {
+  if (!palmCtx || !palmW || !palmH) return;
+  palmCtx.clearRect(0,0,palmW,palmH);
+  palmCtx.fillStyle='#1a3326'; palmCtx.fillRect(0,0,palmW,palmH);
+  const b = getPalmBounds(); if (!b) return;
+
+  const zoneA = palmData.filter(p=>p.Zone==='A');
+  const zoneB = palmData.filter(p=>p.Zone==='B');
+  const drawBg = (pts, color) => {
+    if (pts.length<3) return;
+    const hull = convexHull(pts.map(p=>palmToXY(+p.Latitude,+p.Longitude,b)));
+    palmCtx.beginPath();
+    hull.forEach((p,i)=>i?palmCtx.lineTo(p.x,p.y):palmCtx.moveTo(p.x,p.y));
+    palmCtx.closePath(); palmCtx.fillStyle=color; palmCtx.fill();
+  };
+  drawBg(zoneA,'rgba(82,183,136,.08)');
+  drawBg(zoneB,'rgba(45,106,79,.08)');
+
+  palmData.forEach((p,i)=>{
+    if (!isPalmVisible(p)) return;
+    const {x,y} = palmToXY(+p.Latitude,+p.Longitude,b);
+    const r = p.Type==='Manual Point'?5:4;
+    const isSel = palmSelected===i;
+    if (isSel) { palmCtx.beginPath();palmCtx.arc(x,y,r+5,0,Math.PI*2);palmCtx.fillStyle='rgba(255,255,255,.15)';palmCtx.fill(); }
+    if (p.Type==='Manual Point') { palmCtx.fillStyle=palmPtColor(p); palmCtx.fillRect(x-r,y-r,r*2,r*2); }
+    else { palmCtx.beginPath();palmCtx.arc(x,y,r,0,Math.PI*2);palmCtx.fillStyle=palmPtColor(p);palmCtx.fill(); }
+    if (isSel) { palmCtx.beginPath();palmCtx.arc(x,y,r+3,0,Math.PI*2);palmCtx.strokeStyle='#fff';palmCtx.lineWidth=1.5;palmCtx.stroke(); }
+  });
+
+  const centroid = (pts) => {
+    const c = pts.map(p=>palmToXY(+p.Latitude,+p.Longitude,b));
+    return {x:c.reduce((s,p)=>s+p.x,0)/c.length, y:c.reduce((s,p)=>s+p.y,0)/c.length};
+  };
+  palmCtx.font='bold 11px Sarabun'; palmCtx.textAlign='center';
+  if (zoneA.length) { const ac=centroid(zoneA); palmCtx.fillStyle='rgba(149,213,178,.5)'; palmCtx.fillText('Zone A',ac.x,ac.y-14); }
+  if (zoneB.length) { const bc=centroid(zoneB); palmCtx.fillStyle='rgba(233,196,106,.5)'; palmCtx.fillText('Zone B',bc.x,bc.y-14); }
+}
+
+function onPalmClick(e) {
+  const rect = palmCvs.getBoundingClientRect();
+  const mx=e.clientX-rect.left, my=e.clientY-rect.top;
+  const b=getPalmBounds(); if (!b) return;
+  let best=null, bestD=30;
+  palmData.forEach((p,i)=>{
+    if (!isPalmVisible(p)) return;
+    const {x,y}=palmToXY(+p.Latitude,+p.Longitude,b);
+    const d=Math.hypot(mx-x,my-y);
+    if (d<bestD){bestD=d;best=i;}
+  });
+  palmSelected=best; drawPalmMap();
+  const info=document.getElementById('palmTreeInfo');
+  if (best!==null) {
+    const p=palmData[best];
+    const nm=p['Marker Name']||p.name||'—';
+    if (p.Type==='Manual Point') {
+      info.innerHTML=`<h4>${nm}</h4><p>จุดอ้างอิง · ${(+p.Latitude).toFixed(6)}, ${(+p.Longitude).toFixed(6)}</p>`;
+    } else {
+      const status=p.Status||'—';
+      info.innerHTML=`<h4>${nm}</h4>
+        <p>Zone ${p.Zone||'—'} · แถว ${p.Row||'—'} · <strong style="color:${status==='รอปลูกซ่อม'?'#e76f51':'#52b788'}">${status}</strong></p>
+        <button class="btn-log-tree" onclick="openFormForPalmTree(${best})">📝 บันทึกงานต้นนี้</button>`;
+    }
+  } else {
+    info.innerHTML='<h4>แตะต้นปาล์มเพื่อดูข้อมูล</h4><p>Zone A (52 ต้น) · Zone B (125 ต้น)</p>';
+  }
+}
+
+function openFormForPalmTree(idx) {
+  const p = palmData[idx];
+  selectedTreeForForm = { name: p['Marker Name']||p.name, zone: p.Zone, idx };
+  switchFarm('palm');
+  showPage('form');
+  // บอก form page ว่าต้นอะไรถูกเลือก (เฟส 2)
+  if (typeof onPalmTreeSelected === 'function') onPalmTreeSelected(selectedTreeForForm);
+}
+
+function setPalmFilter(f, btn) {
+  palmFilter=f; palmSelected=null;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  drawPalmMap();
+  document.getElementById('palmTreeInfo').innerHTML='<h4>แตะต้นปาล์มเพื่อดูข้อมูล</h4><p>กรองแล้ว: '+f+'</p>';
+}
+
+// ══════════════════════════════════════════
+// RUBBER MAP (Leaflet)
+// ══════════════════════════════════════════
+const RUBBER_TREES = [{"id":"A1-001","row":"A1","no":1,"pt":"H","lat":8.588244,"lng":98.565148,"repair":false},{"id":"A1-002","row":"A1","no":2,"pt":"Tree","lat":8.588216,"lng":98.565113,"repair":false},{"id":"A1-003","row":"A1","no":3,"pt":"Tree","lat":8.588224,"lng":98.565085,"repair":false},{"id":"A1-004","row":"A1","no":4,"pt":"Tree","lat":8.588218,"lng":98.565048,"repair":false},{"id":"A1-005","row":"A1","no":5,"pt":"Tree","lat":8.588201,"lng":98.56501,"repair":true},{"id":"A1-006","row":"A1","no":6,"pt":"Tree","lat":8.588192,"lng":98.564983,"repair":false},{"id":"A1-007","row":"A1","no":7,"pt":"Tree","lat":8.588187,"lng":98.564962,"repair":false},{"id":"A1-008","row":"A1","no":8,"pt":"T","lat":8.588176,"lng":98.564939,"repair":false},{"id":"A2-001","row":"A2","no":1,"pt":"H","lat":8.588115,"lng":98.565215,"repair":false},{"id":"A2-002","row":"A2","no":2,"pt":"Tree","lat":8.588118,"lng":98.56518,"repair":false},{"id":"A2-003","row":"A2","no":3,"pt":"Tree","lat":8.58813,"lng":98.565134,"repair":false},{"id":"A2-004","row":"A2","no":4,"pt":"Tree","lat":8.588124,"lng":98.565101,"repair":false},{"id":"A2-005","row":"A2","no":5,"pt":"Tree","lat":8.588121,"lng":98.565065,"repair":false},{"id":"A2-006","row":"A2","no":6,"pt":"Tree","lat":8.588111,"lng":98.565032,"repair":true},{"id":"A2-007","row":"A2","no":7,"pt":"Tree","lat":8.588103,"lng":98.564998,"repair":true},{"id":"A2-008","row":"A2","no":8,"pt":"Tree","lat":8.588089,"lng":98.564965,"repair":false},{"id":"A2-009","row":"A2","no":9,"pt":"Tree","lat":8.588079,"lng":98.564937,"repair":false},{"id":"A2-010","row":"A2","no":10,"pt":"Tree","lat":8.588066,"lng":98.564905,"repair":true},{"id":"A2-011","row":"A2","no":11,"pt":"Tree","lat":8.588054,"lng":98.564875,"repair":true},{"id":"A2-012","row":"A2","no":12,"pt":"Tree","lat":8.588043,"lng":98.564846,"repair":false},{"id":"A2-013","row":"A2","no":13,"pt":"Tree","lat":8.588033,"lng":98.564819,"repair":false},{"id":"A2-014","row":"A2","no":14,"pt":"Tree","lat":8.588026,"lng":98.564792,"repair":false},{"id":"A2-015","row":"A2","no":15,"pt":"Tree","lat":8.588021,"lng":98.56477,"repair":false},{"id":"A2-016","row":"A2","no":16,"pt":"T","lat":8.588018,"lng":98.564748,"repair":true},{"id":"A3-001","row":"A3","no":1,"pt":"H","lat":8.58796,"lng":98.565294,"repair":false},{"id":"A3-002","row":"A3","no":2,"pt":"Tree","lat":8.587953,"lng":98.565256,"repair":true},{"id":"A3-003","row":"A3","no":3,"pt":"Tree","lat":8.587947,"lng":98.5652,"repair":false},{"id":"A3-004","row":"A3","no":4,"pt":"Tree","lat":8.587948,"lng":98.565148,"repair":false},{"id":"A3-005","row":"A3","no":5,"pt":"Tree","lat":8.587953,"lng":98.565099,"repair":false},{"id":"A3-006","row":"A3","no":6,"pt":"Tree","lat":8.587953,"lng":98.565053,"repair":true},{"id":"A3-007","row":"A3","no":7,"pt":"Tree","lat":8.587946,"lng":98.565012,"repair":false},{"id":"A3-008","row":"A3","no":8,"pt":"Tree","lat":8.587929,"lng":98.564976,"repair":false},{"id":"A3-009","row":"A3","no":9,"pt":"Tree","lat":8.587917,"lng":98.564947,"repair":false},{"id":"A3-010","row":"A3","no":10,"pt":"Tree","lat":8.587909,"lng":98.564913,"repair":false},{"id":"A3-011","row":"A3","no":11,"pt":"Tree","lat":8.587904,"lng":98.564877,"repair":false},{"id":"A3-012","row":"A3","no":12,"pt":"Tree","lat":8.587893,"lng":98.56484,"repair":false},{"id":"A3-013","row":"A3","no":13,"pt":"Tree","lat":8.587893,"lng":98.564804,"repair":false},{"id":"A3-014","row":"A3","no":14,"pt":"Tree","lat":8.587889,"lng":98.564772,"repair":false},{"id":"A3-015","row":"A3","no":15,"pt":"Tree","lat":8.587876,"lng":98.564747,"repair":false},{"id":"A3-016","row":"A3","no":16,"pt":"Tree","lat":8.587863,"lng":98.564717,"repair":false},{"id":"A3-017","row":"A3","no":17,"pt":"Tree","lat":8.587855,"lng":98.564685,"repair":false},{"id":"A3-018","row":"A3","no":18,"pt":"Tree","lat":8.587844,"lng":98.564658,"repair":false},{"id":"A3-019","row":"A3","no":19,"pt":"Tree","lat":8.587837,"lng":98.564634,"repair":false},{"id":"A3-020","row":"A3","no":20,"pt":"Tree","lat":8.587823,"lng":98.564611,"repair":true},{"id":"A3-021","row":"A3","no":21,"pt":"Tree","lat":8.587816,"lng":98.564582,"repair":true},{"id":"A3-022","row":"A3","no":22,"pt":"Tree","lat":8.58781,"lng":98.564553,"repair":true},{"id":"A3-023","row":"A3","no":23,"pt":"Tree","lat":8.5878,"lng":98.564527,"repair":true},{"id":"A3-024","row":"A3","no":24,"pt":"Tree","lat":8.587791,"lng":98.5645,"repair":false},{"id":"A3-025","row":"A3","no":25,"pt":"Tree","lat":8.587783,"lng":98.564475,"repair":false},{"id":"A3-026","row":"A3","no":26,"pt":"T","lat":8.587768,"lng":98.564457,"repair":false},{"id":"A4-001","row":"A4","no":1,"pt":"H","lat":8.587871,"lng":98.565285,"repair":true},{"id":"A4-002","row":"A4","no":2,"pt":"Tree","lat":8.587875,"lng":98.56526,"repair":false},{"id":"A4-003","row":"A4","no":3,"pt":"Tree","lat":8.587884,"lng":98.565232,"repair":true},{"id":"A4-004","row":"A4","no":4,"pt":"Tree","lat":8.587885,"lng":98.565196,"repair":false},{"id":"A4-005","row":"A4","no":5,"pt":"Tree","lat":8.587876,"lng":98.565139,"repair":true},{"id":"A4-006","row":"A4","no":6,"pt":"Tree","lat":8.587876,"lng":98.565092,"repair":false},{"id":"A4-007","row":"A4","no":7,"pt":"Tree","lat":8.587871,"lng":98.565052,"repair":false},{"id":"A4-008","row":"A4","no":8,"pt":"Tree","lat":8.587866,"lng":98.565001,"repair":false},{"id":"A4-009","row":"A4","no":9,"pt":"Tree","lat":8.587859,"lng":98.564948,"repair":false},{"id":"A4-010","row":"A4","no":10,"pt":"Tree","lat":8.587847,"lng":98.564894,"repair":false},{"id":"A4-011","row":"A4","no":11,"pt":"Tree","lat":8.587826,"lng":98.564826,"repair":true},{"id":"A4-012","row":"A4","no":12,"pt":"Tree","lat":8.58781,"lng":98.564767,"repair":false},{"id":"A4-013","row":"A4","no":13,"pt":"Tree","lat":8.587791,"lng":98.564736,"repair":false},{"id":"A4-014","row":"A4","no":14,"pt":"Tree","lat":8.587769,"lng":98.564717,"repair":true},{"id":"A4-015","row":"A4","no":15,"pt":"Tree","lat":8.587749,"lng":98.564697,"repair":true},{"id":"A4-016","row":"A4","no":16,"pt":"Tree","lat":8.58773,"lng":98.564679,"repair":false},{"id":"A4-017","row":"A4","no":17,"pt":"Tree","lat":8.587713,"lng":98.564656,"repair":true},{"id":"A4-018","row":"A4","no":18,"pt":"Tree","lat":8.58769,"lng":98.564639,"repair":false},{"id":"A4-019","row":"A4","no":19,"pt":"Tree","lat":8.587663,"lng":98.564619,"repair":false},{"id":"A4-020","row":"A4","no":20,"pt":"Tree","lat":8.587655,"lng":98.5646,"repair":false},{"id":"A4-021","row":"A4","no":21,"pt":"Tree","lat":8.587637,"lng":98.564578,"repair":true},{"id":"A4-022","row":"A4","no":22,"pt":"T","lat":8.58762,"lng":98.564548,"repair":true},{"id":"A5-001","row":"A5","no":1,"pt":"H","lat":8.587817,"lng":98.565125,"repair":false},{"id":"A5-002","row":"A5","no":2,"pt":"Tree","lat":8.587822,"lng":98.565173,"repair":true},{"id":"A5-003","row":"A5","no":3,"pt":"Tree","lat":8.587822,"lng":98.565217,"repair":false},{"id":"A5-004","row":"A5","no":4,"pt":"T","lat":8.5878,"lng":98.565243,"repair":true},{"id":"A6-001","row":"A6","no":1,"pt":"H","lat":8.58779,"lng":98.565099,"repair":false},{"id":"A6-002","row":"A6","no":2,"pt":"Tree","lat":8.587786,"lng":98.565128,"repair":true},{"id":"A6-003","row":"A6","no":3,"pt":"T","lat":8.587789,"lng":98.565154,"repair":true},{"id":"A7-001","row":"A7","no":1,"pt":"H","lat":8.587789,"lng":98.565042,"repair":false},{"id":"A7-002","row":"A7","no":2,"pt":"Tree","lat":8.587768,"lng":98.56507,"repair":false},{"id":"A7-003","row":"A7","no":3,"pt":"Tree","lat":8.58773,"lng":98.565097,"repair":true},{"id":"A7-004","row":"A7","no":4,"pt":"Tree","lat":8.587735,"lng":98.565135,"repair":false},{"id":"A7-005","row":"A7","no":5,"pt":"Tree","lat":8.587756,"lng":98.565161,"repair":true},{"id":"A7-006","row":"A7","no":6,"pt":"Tree","lat":8.587765,"lng":98.565197,"repair":true},{"id":"A7-007","row":"A7","no":7,"pt":"Tree","lat":8.587765,"lng":98.56524,"repair":false},{"id":"A7-008","row":"A7","no":8,"pt":"Tree","lat":8.587727,"lng":98.565287,"repair":false},{"id":"A7-009","row":"A7","no":9,"pt":"Tree","lat":8.587697,"lng":98.565326,"repair":false},{"id":"A7-010","row":"A7","no":10,"pt":"Tree","lat":8.587664,"lng":98.565347,"repair":false},{"id":"A7-011","row":"A7","no":11,"pt":"Tree","lat":8.587641,"lng":98.565371,"repair":false},{"id":"A7-012","row":"A7","no":12,"pt":"T","lat":8.587624,"lng":98.565404,"repair":true},{"id":"A8-001","row":"A8","no":1,"pt":"H","lat":8.587795,"lng":98.56493,"repair":false},{"id":"A8-002","row":"A8","no":2,"pt":"Tree","lat":8.587762,"lng":98.564903,"repair":false},{"id":"A8-003","row":"A8","no":3,"pt":"Tree","lat":8.587732,"lng":98.564887,"repair":true},{"id":"A8-004","row":"A8","no":4,"pt":"Tree","lat":8.587724,"lng":98.564847,"repair":false},{"id":"A8-005","row":"A8","no":5,"pt":"Tree","lat":8.587702,"lng":98.564812,"repair":false},{"id":"A8-006","row":"A8","no":6,"pt":"Tree","lat":8.587653,"lng":98.564783,"repair":false},{"id":"A8-007","row":"A8","no":7,"pt":"Tree","lat":8.587624,"lng":98.564743,"repair":false},{"id":"A8-008","row":"A8","no":8,"pt":"Tree","lat":8.587592,"lng":98.564728,"repair":false},{"id":"A8-009","row":"A8","no":9,"pt":"Tree","lat":8.587581,"lng":98.56472,"repair":false},{"id":"A8-010","row":"A8","no":10,"pt":"Tree","lat":8.587542,"lng":98.564672,"repair":false},{"id":"A8-011","row":"A8","no":11,"pt":"Tree","lat":8.587529,"lng":98.56464,"repair":false},{"id":"A8-012","row":"A8","no":12,"pt":"Tree","lat":8.587497,"lng":98.564609,"repair":false},{"id":"A8-013","row":"A8","no":13,"pt":"T","lat":8.587476,"lng":98.564581,"repair":true},{"id":"A9-001","row":"A9","no":1,"pt":"H","lat":8.587696,"lng":98.564949,"repair":false},{"id":"A9-002","row":"A9","no":2,"pt":"Tree","lat":8.587699,"lng":98.564981,"repair":false},{"id":"A9-003","row":"A9","no":3,"pt":"Tree","lat":8.587712,"lng":98.565012,"repair":false},{"id":"A9-004","row":"A9","no":4,"pt":"Tree","lat":8.587683,"lng":98.565038,"repair":false},{"id":"A9-005","row":"A9","no":5,"pt":"Tree","lat":8.587674,"lng":98.565062,"repair":false},{"id":"A9-006","row":"A9","no":6,"pt":"Tree","lat":8.587652,"lng":98.565092,"repair":false},{"id":"A9-007","row":"A9","no":7,"pt":"Tree","lat":8.587656,"lng":98.565125,"repair":true},{"id":"A9-008","row":"A9","no":8,"pt":"Tree","lat":8.587662,"lng":98.565162,"repair":true},{"id":"A9-009","row":"A9","no":9,"pt":"Tree","lat":8.587679,"lng":98.565202,"repair":false},{"id":"A9-010","row":"A9","no":10,"pt":"Tree","lat":8.587674,"lng":98.565241,"repair":false},{"id":"A9-011","row":"A9","no":11,"pt":"Tree","lat":8.587655,"lng":98.56527,"repair":false},{"id":"A9-012","row":"A9","no":12,"pt":"Tree","lat":8.587621,"lng":98.565279,"repair":false},{"id":"A9-013","row":"A9","no":13,"pt":"Tree","lat":8.587611,"lng":98.565306,"repair":true},{"id":"A9-014","row":"A9","no":14,"pt":"Tree","lat":8.587596,"lng":98.565335,"repair":false},{"id":"A9-015","row":"A9","no":15,"pt":"Tree","lat":8.58757,"lng":98.565373,"repair":false},{"id":"A9-016","row":"A9","no":16,"pt":"T","lat":8.587549,"lng":98.565394,"repair":false},{"id":"A10-001","row":"A10","no":1,"pt":"H","lat":8.587613,"lng":98.564815,"repair":true},{"id":"A10-002","row":"A10","no":2,"pt":"Tree","lat":8.587578,"lng":98.564765,"repair":true},{"id":"A10-003","row":"A10","no":3,"pt":"Tree","lat":8.587503,"lng":98.56473,"repair":true},{"id":"A10-004","row":"A10","no":4,"pt":"Tree","lat":8.587477,"lng":98.564711,"repair":true},{"id":"A10-005","row":"A10","no":5,"pt":"Tree","lat":8.587465,"lng":98.564693,"repair":true},{"id":"A10-006","row":"A10","no":6,"pt":"Tree","lat":8.587442,"lng":98.564666,"repair":true},{"id":"A10-007","row":"A10","no":7,"pt":"Tree","lat":8.587413,"lng":98.564628,"repair":true},{"id":"A10-008","row":"A10","no":8,"pt":"Tree","lat":8.587382,"lng":98.564593,"repair":false},{"id":"A10-009","row":"A10","no":9,"pt":"T","lat":8.587359,"lng":98.564572,"repair":true},{"id":"A11-001","row":"A11","no":1,"pt":"H","lat":8.587448,"lng":98.564801,"repair":true},{"id":"A11-003","row":"A11","no":3,"pt":"Tree","lat":8.587519,"lng":98.56487,"repair":true},{"id":"A11-004","row":"A11","no":4,"pt":"Tree","lat":8.587556,"lng":98.564889,"repair":false},{"id":"A11-005","row":"A11","no":5,"pt":"Tree","lat":8.58759,"lng":98.564927,"repair":true},{"id":"A11-006","row":"A11","no":6,"pt":"Tree","lat":8.587612,"lng":98.564938,"repair":false},{"id":"A11-007","row":"A11","no":7,"pt":"Tree","lat":8.587644,"lng":98.564986,"repair":false},{"id":"A11-008","row":"A11","no":8,"pt":"Tree","lat":8.587619,"lng":98.565025,"repair":false},{"id":"A11-009","row":"A11","no":9,"pt":"Tree","lat":8.587588,"lng":98.565046,"repair":true},{"id":"A11-010","row":"A11","no":10,"pt":"Tree","lat":8.587573,"lng":98.565068,"repair":false},{"id":"A11-011","row":"A11","no":11,"pt":"Tree","lat":8.587559,"lng":98.565094,"repair":false},{"id":"A11-012","row":"A11","no":12,"pt":"Tree","lat":8.587568,"lng":98.565142,"repair":false},{"id":"A11-013","row":"A11","no":13,"pt":"Tree","lat":8.587563,"lng":98.565187,"repair":false},{"id":"A11-014","row":"A11","no":14,"pt":"Tree","lat":8.587554,"lng":98.565227,"repair":false},{"id":"A11-015","row":"A11","no":15,"pt":"Tree","lat":8.587543,"lng":98.565259,"repair":false},{"id":"A11-016","row":"A11","no":16,"pt":"Tree","lat":8.587527,"lng":98.565305,"repair":false},{"id":"A11-017","row":"A11","no":17,"pt":"Tree","lat":8.587514,"lng":98.565341,"repair":false},{"id":"A11-018","row":"A11","no":18,"pt":"Tree","lat":8.5875,"lng":98.565368,"repair":false},{"id":"A11-019","row":"A11","no":19,"pt":"Tree","lat":8.587484,"lng":98.565393,"repair":false},{"id":"A11-020","row":"A11","no":20,"pt":"Tree","lat":8.587468,"lng":98.565425,"repair":true},{"id":"A11-021","row":"A11","no":21,"pt":"T","lat":8.587453,"lng":98.565447,"repair":false},{"id":"A12-001","row":"A12","no":1,"pt":"H","lat":8.587271,"lng":98.56448,"repair":true},{"id":"A12-002","row":"A12","no":2,"pt":"Tree","lat":8.587307,"lng":98.564458,"repair":true},{"id":"A12-003","row":"A12","no":3,"pt":"Tree","lat":8.587334,"lng":98.564434,"repair":true},{"id":"A12-004","row":"A12","no":4,"pt":"Tree","lat":8.587343,"lng":98.564409,"repair":true},{"id":"A12-005","row":"A12","no":5,"pt":"Tree","lat":8.587353,"lng":98.564384,"repair":true},{"id":"A12-006","row":"A12","no":6,"pt":"T","lat":8.587361,"lng":98.564356,"repair":true},{"id":"A13-001","row":"A13","no":1,"pt":"H","lat":8.587193,"lng":98.564577,"repair":true},{"id":"A13-002","row":"A13","no":2,"pt":"Tree","lat":8.587223,"lng":98.564607,"repair":true},{"id":"A13-003","row":"A13","no":3,"pt":"Tree","lat":8.587253,"lng":98.564636,"repair":true},{"id":"A13-004","row":"A13","no":4,"pt":"Tree","lat":8.5873,"lng":98.564659,"repair":true},{"id":"A13-005","row":"A13","no":5,"pt":"Tree","lat":8.587317,"lng":98.564686,"repair":true},{"id":"A13-006","row":"A13","no":6,"pt":"Tree","lat":8.587351,"lng":98.564726,"repair":false},{"id":"A13-007","row":"A13","no":7,"pt":"Tree","lat":8.587363,"lng":98.564768,"repair":false},{"id":"A13-008","row":"A13","no":8,"pt":"Tree","lat":8.587381,"lng":98.564812,"repair":false},{"id":"A13-009","row":"A13","no":9,"pt":"Tree","lat":8.587402,"lng":98.564853,"repair":false},{"id":"A13-010","row":"A13","no":10,"pt":"Tree","lat":8.587429,"lng":98.564887,"repair":false},{"id":"A13-011","row":"A13","no":11,"pt":"Tree","lat":8.58746,"lng":98.564905,"repair":false},{"id":"A13-012","row":"A13","no":12,"pt":"Tree","lat":8.587473,"lng":98.564927,"repair":false},{"id":"A13-013","row":"A13","no":13,"pt":"Tree","lat":8.587506,"lng":98.564945,"repair":false},{"id":"A13-014","row":"A13","no":14,"pt":"Tree","lat":8.587534,"lng":98.564965,"repair":false},{"id":"A13-015","row":"A13","no":15,"pt":"Tree","lat":8.587565,"lng":98.56499,"repair":false},{"id":"A13-016","row":"A13","no":16,"pt":"Tree","lat":8.587558,"lng":98.565031,"repair":true},{"id":"A13-017","row":"A13","no":17,"pt":"Tree","lat":8.587529,"lng":98.565058,"repair":true},{"id":"A13-018","row":"A13","no":18,"pt":"Tree","lat":8.587496,"lng":98.565083,"repair":false},{"id":"A13-019","row":"A13","no":19,"pt":"Tree","lat":8.587499,"lng":98.565121,"repair":false},{"id":"A13-020","row":"A13","no":20,"pt":"Tree","lat":8.587504,"lng":98.565154,"repair":false},{"id":"A13-021","row":"A13","no":21,"pt":"Tree","lat":8.587508,"lng":98.5652,"repair":false},{"id":"A13-022","row":"A13","no":22,"pt":"Tree","lat":8.587507,"lng":98.565231,"repair":false},{"id":"A13-023","row":"A13","no":23,"pt":"Tree","lat":8.587482,"lng":98.565257,"repair":true},{"id":"A13-024","row":"A13","no":24,"pt":"Tree","lat":8.587477,"lng":98.565298,"repair":true},{"id":"A13-025","row":"A13","no":25,"pt":"Tree","lat":8.587477,"lng":98.565323,"repair":false},{"id":"A13-026","row":"A13","no":26,"pt":"T","lat":8.587455,"lng":98.565341,"repair":false},{"id":"A14-001","row":"A14","no":1,"pt":"H","lat":8.58716,"lng":98.564479,"repair":true},{"id":"A14-002","row":"A14","no":2,"pt":"Tree","lat":8.587197,"lng":98.564434,"repair":true},{"id":"A14-003","row":"A14","no":3,"pt":"Tree","lat":8.587221,"lng":98.564403,"repair":true},{"id":"A14-004","row":"A14","no":4,"pt":"Tree","lat":8.587249,"lng":98.564373,"repair":true},{"id":"A14-005","row":"A14","no":5,"pt":"T","lat":8.587277,"lng":98.564347,"repair":true}];
+
+function initRubberMap() {
+  if (rubberMapInited) { rubberMap && rubberMap.invalidateSize(); return; }
+  rubberMapInited = true;
+
+  rubberMap = L.map('rubberMap', { zoomControl: true, attributionControl: false });
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 21 }).addTo(rubberMap);
+  L.control.attribution({ position:'bottomright', prefix:'Esri' }).addTo(rubberMap);
+
+  const lats = RUBBER_TREES.map(t=>t.lat), lngs = RUBBER_TREES.map(t=>t.lng);
+  rubberMap.fitBounds([[Math.min(...lats),Math.min(...lngs)],[Math.max(...lats),Math.max(...lngs)]],{padding:[20,60]});
+
+  // Legend
+  const legend = L.control({ position:'topright' });
+  legend.onAdd = () => {
+    const d = L.DomUtil.create('div');
+    d.style.cssText = 'background:rgba(28,46,13,.92);padding:8px 10px;border-radius:8px;border:1px solid #4a7c2f;font-size:11px;line-height:1.9;color:#b0d87a;font-family:Sarabun';
+    d.innerHTML = '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#7db94a;margin-right:5px;vertical-align:middle"></span>ปกติ<br>'
+      +'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e76f51;margin-right:5px;vertical-align:middle"></span>ต้องซ่อม<br>'
+      +'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e9c46a;margin-right:5px;vertical-align:middle"></span>หัวแถว<br>'
+      +'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#48cae4;margin-right:5px;vertical-align:middle"></span>ท้ายแถว';
+    return d;
+  };
+  legend.addTo(rubberMap);
+
+  createRubberMarkers();
+}
+
+function getRubberColor(t) {
+  if (t.pt==='H') return '#e9c46a';
+  if (t.pt==='T') return '#48cae4';
+  if (t.repair)   return '#e76f51';
+  return '#7db94a';
+}
+
+function createRubberMarkers() {
+  rubberMarkers.forEach(m => rubberMap && rubberMap.removeLayer(m));
+  rubberMarkers = [];
+  const total   = RUBBER_TREES.length;
+  const repairN = RUBBER_TREES.filter(t=>t.repair).length;
+
+  RUBBER_TREES.forEach(t => {
+    if (rubberFilter==='repair' && !t.repair) return;
+    if (rubberFilter==='ok'     && t.repair)  return;
+    if (rubberFilter==='H'      && t.pt!=='H') return;
+    if (rubberFilter==='T'      && t.pt!=='T') return;
+
+    const m = L.circleMarker([t.lat,t.lng],{
+      radius: (t.pt==='H'||t.pt==='T') ? 6 : 5,
+      fillColor: getRubberColor(t),
+      color:'#fff', weight:1, opacity:.9, fillOpacity:.9
+    });
+    const ptLabel = t.pt==='H'?'🟡 หัวแถว':t.pt==='T'?'🔵 ท้ายแถว':'🟢 ต้นยาง';
+    const badge   = t.repair ? '<span style="background:#e76f51;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;display:inline-block;margin-top:3px">ต้องซ่อม</span>' : '';
+    m.bindPopup(`<div style="font-weight:600;font-size:13px;color:#2d6a4f">${t.id}</div>
+      <div style="font-size:11px;color:#444;line-height:1.7"><b>แถว:</b> ${t.row} | <b>ต้นที่:</b> ${t.no}<br><b>ประเภท:</b> ${ptLabel}<br>${badge}</div>`);
+    m.addTo(rubberMap);
+    rubberMarkers.push(m);
+  });
+}
+
+function setRubberFilter(f, btn) {
+  rubberFilter = f;
+  document.querySelectorAll('.rfbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  createRubberMarkers();
+}
+
+// ══════════════════════════════════════════
+// FORM — SHARED
+// ══════════════════════════════════════════
+function n(id) { return parseFloat(document.getElementById(id)?.value) || 0; }
+function thb(v) { return (v||0).toLocaleString('th-TH',{maximumFractionDigits:0}) + ' บาท'; }
+
+function previewPhoto(inputId, previewId) {
+  const file = document.getElementById(inputId).files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById(previewId);
+    img.src = e.target.result; img.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+// Toggle farm forms based on currentFarm
+function updateFormForFarm() {
+  const pf = document.getElementById('palmForm');
+  const rf = document.getElementById('rubberForm');
+  if (currentFarm === 'palm') {
+    pf.classList.remove('hidden'); rf.classList.add('hidden');
+  } else {
+    pf.classList.add('hidden'); rf.classList.remove('hidden');
+  }
+}
+
+// When map sends tree to form
+function onPalmTreeSelected(tree) {
+  const banner = document.getElementById('palmTreeBanner');
+  document.getElementById('palmBannerName').textContent = tree.name || '—';
+  document.getElementById('palmBannerZone').textContent = 'Zone ' + (tree.zone||'—');
+  banner.classList.remove('hidden');
+  const zoneMap = { A:'ปาล์มเล็ก', B:'ปาล์มใหญ่' };
+  const z = document.getElementById('pZone');
+  if (z) z.value = zoneMap[tree.zone] || 'ทั้งหมด';
+}
+
+// ══════════════════════════════════════════
+// PALM FORM LOGIC
+// ══════════════════════════════════════════
+const PALM_ZONE_TREES = { ปาล์มเล็ก:52, ปาล์มใหญ่:125, ทั้งหมด:177 };
+const PALM_FERT_ANNUAL = 9, PALM_FERT_BAG = 50;
+const PALM_FERT_TYPES = {
+  main:      { hint:'15-15-15 / 13-13-21 / 14-4-24 · เป้า 9 กก./ต้น/ปี', bagKg:50, ptLbl:'ปุ๋ยรอบนี้ (กก./ต้น)', bpLbl:'ราคา (บาท/กระสอบ 50กก.)' },
+  secondary: { hint:'แมกนีเซียม / กำมะถัน / โดโลไมท์ · 1-3 กก./ต้น',   bagKg:25, ptLbl:'ปริมาณ (กก./ต้น)',     bpLbl:'ราคา (บาท/ถุง 25กก.)' },
+  micro:     { hint:'โบรอน / สังกะสี · 0.1-0.2 กก./ต้น',                bagKg:10, ptLbl:'ปริมาณ (กก./ต้น)',     bpLbl:'ราคา (บาท/ถุง 10กก.)' }
+};
+const PALM_PLANS = {
+  harvest: [
+    { val:'HV-99-S',   label:'HV-99-S เก็บเกี่ยว Zone A',   hint:'คัดลูกร่วง 1-2 ลูก' },
+    { val:'HV-99-L',   label:'HV-99-L เก็บเกี่ยว Zone B',   hint:'ใช้เคียวด้ามยาว' },
+    { val:'HV-99-ALL', label:'HV-99-ALL เก็บเกี่ยวทั้งสวน', hint:'รวม Zone A+B' },
+  ],
+  fertilize: [
+    { val:'FZ-05-S', label:'FZ-05-S Zone A พ.ค.', hint:'15-15-15' },
+    { val:'FZ-05-L', label:'FZ-05-L Zone B พ.ค.', hint:'14-4-24' },
+    { val:'FZ-08-S', label:'FZ-08-S Zone A ส.ค.', hint:'15-15-15' },
+    { val:'FZ-08-L', label:'FZ-08-L Zone B ส.ค.', hint:'14-4-24' },
+    { val:'FZ-10-S', label:'FZ-10-S Zone A ต.ค.', hint:'13-13-21' },
+    { val:'FZ-10-L', label:'FZ-10-L Zone B ต.ค.', hint:'0-0-60' },
+    { val:'FZ-06-A', label:'FZ-06-A แมกนีเซียม',  hint:'Kieserite 1 กก./ต้น' },
+    { val:'FZ-06-B', label:'FZ-06-B กำมะถัน',      hint:'Sulphur 0.5-1 กก./ต้น' },
+    { val:'FZ-06-C', label:'FZ-06-C โดโลไมท์',    hint:'2-3 กก./ต้น' },
+    { val:'FZ-07-A', label:'FZ-07-A โบรอน',        hint:'0.1 กก./ต้น' },
+  ],
+  prune: [
+    { val:'MT-99-S',   label:'MT-99-S ตัดแต่ง Zone A',    hint:'เหลือ 1-2 ใบ' },
+    { val:'MT-99-L',   label:'MT-99-L ตัดแต่ง Zone B',    hint:'เหลือ 1-2 ใบ' },
+    { val:'MT-99-ALL', label:'MT-99-ALL ตัดแต่งทั้งสวน', hint:'รวม Zone A+B' },
+  ],
+  maintain: [
+    { val:'MT-01-A', label:'MT-01-A ตัดหญ้า',              hint:'ทุก 3 เดือน' },
+    { val:'MT-02-A', label:'MT-02-A กำจัดหญ้าสารเคมี',    hint:'ระวังโคนต้น' },
+    { val:'MT-03-A', label:'MT-03-A ซ่อมทางน้ำ',          hint:'ตรวจฤดูฝน' },
+    { val:'MT-04-A', label:'MT-04-A ลอกคลอง',             hint:'ก่อนฤดูฝน' },
+    { val:'MT-05-A', label:'MT-05-A ปลูกซ่อม',            hint:'เลือกพันธุ์เดิม' },
+  ],
+};
+const PALM_TYPE_LABELS = { harvest:'เก็บเกี่ยว', fertilize:'ใส่ปุ๋ย', prune:'ตัดแต่งทางใบ', maintain:'ดูแลพื้นที่' };
+
+let currentPalmAct = 'harvest';
+let currentPalmFertType = 'main';
+
+function initPalmForm() {
+  document.getElementById('pDate').value = new Date().toISOString().split('T')[0];
+  setPalmPlanOptions('harvest');
+  updatePalmFertHint();
+}
+
+function setPalmPlanOptions(act) {
+  const sel = document.getElementById('pPlanRef');
+  sel.innerHTML = PALM_PLANS[act].map(p=>`<option value="${p.val}" data-hint="${p.hint}">${p.label}</option>`).join('');
+  updatePalmHint();
+}
+
+function updatePalmHint() {
+  const sel = document.getElementById('pPlanRef');
+  const opt = sel.options[sel.selectedIndex];
+  document.getElementById('pPlanHint').textContent = opt ? opt.dataset.hint : '';
+}
+
+function setPalmAct(act, btn) {
+  currentPalmAct = act;
+  document.querySelectorAll('#palmForm .act-tabs:first-of-type .act-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  setPalmPlanOptions(act);
+  ['palmHarvestF','palmFertF','palmPruneF','palmMaintainF'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  const map = { harvest:'palmHarvestF', fertilize:'palmFertF', prune:'palmPruneF', maintain:'palmMaintainF' };
+  document.getElementById(map[act]).classList.remove('hidden');
+  palmRecalc();
+}
+
+function setPalmFertType(type, btn) {
+  currentPalmFertType = type;
+  document.querySelectorAll('#palmFertTypeTabs .act-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const ft = PALM_FERT_TYPES[type];
+  document.getElementById('pFertHint').textContent = ft.hint;
+  document.getElementById('pfPTLbl').textContent = ft.ptLbl;
+  document.getElementById('pfBPLbl').textContent = ft.bpLbl;
+  document.getElementById('pfAccumWrap').style.display = type==='main' ? '' : 'none';
+  ['pfPT','pfBP','pfAc'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  palmRecalc();
+}
+
+function updatePalmFertHint() {
+  document.getElementById('pFertHint').textContent = PALM_FERT_TYPES[currentPalmFertType].hint;
+}
+
+function palmRecalc() {
+  const zone  = document.getElementById('pZone')?.value || 'ทั้งหมด';
+  const trees = PALM_ZONE_TREES[zone] || 0;
+  if (currentPalmAct === 'harvest') {
+    const rev  = n('phW')*n('phP');
+    const prof = rev - n('phW')*n('phL') - n('phO');
+    document.getElementById('phRev').textContent    = thb(rev);
+    const ep = document.getElementById('phProfit');
+    ep.textContent = thb(prof);
+    ep.style.color = prof>=0 ? 'var(--g4)' : 'var(--red)';
+  } else if (currentPalmAct === 'fertilize') {
+    const ft   = PALM_FERT_TYPES[currentPalmFertType];
+    const bags = Math.ceil((n('pfPT')*trees)/ft.bagKg);
+    const cost = bags*n('pfBP');
+    const rem  = currentPalmFertType==='main' ? Math.max(0,PALM_FERT_ANNUAL-n('pfAc')-n('pfPT')) : null;
+    document.getElementById('pfCost').textContent   = cost>0 ? thb(cost) : '— บาท';
+    document.getElementById('pfRemain').textContent = rem!==null ? rem.toFixed(1)+' กก./ต้น' : '—';
+  } else if (currentPalmAct === 'prune') {
+    document.getElementById('ppCost').textContent = thb(n('ppT')*n('ppR')+n('ppE'));
+  } else {
+    document.getElementById('pmCost').textContent = thb(n('pmW')*n('pmD')*(n('pmDy')||1)+n('pmM'));
+  }
+}
+
+async function submitPalmForm() {
+  if (!PALM_API) { toast('กรุณาตั้งค่า URL ปาล์มก่อน'); showPage('setup'); return; }
+  const zone  = document.getElementById('pZone').value;
+  const trees = PALM_ZONE_TREES[zone] || 0;
+  const ft    = PALM_FERT_TYPES[currentPalmFertType];
+  let revenue=0, cost=0, profit=0, extra='';
+
+  if (currentPalmAct==='harvest') {
+    revenue = n('phW')*n('phP'); cost = n('phW')*n('phL')+n('phO'); profit = revenue-cost;
+  } else if (currentPalmAct==='fertilize') {
+    const bags = Math.ceil((n('pfPT')*trees)/ft.bagKg);
+    cost = bags*n('pfBP');
+    extra = `[${ft.hint.split('·')[0].trim()}] ${n('pfPT')} กก./ต้น`;
+  } else if (currentPalmAct==='prune') {
+    cost = n('ppT')*n('ppR')+n('ppE'); extra = `ตัด ${n('ppT')} ต้น`;
+  } else {
+    cost = n('pmW')*n('pmD')*(n('pmDy')||1)+n('pmM');
+    extra = `${n('pmW')} คน × ${n('pmDy')||1} วัน`;
+  }
+
+  const note = [document.getElementById('pNote').value, extra,
+    selectedTreeForForm ? `ต้น: ${selectedTreeForForm.name}` : ''].filter(Boolean).join(' | ');
+
+  const body = { action:'addLog', data:{
+    'ประเภทกิจกรรม': PALM_TYPE_LABELS[currentPalmAct],
+    'รหัสแผนงาน (Plan_Ref)': document.getElementById('pPlanRef').value,
+    'โซนพื้นที่': zone,
+    'น้ำหนักที่ได้จริง (กก.)': currentPalmAct==='harvest' ? n('phW') : 0,
+    'ราคาขายต่อหน่วย': currentPalmAct==='harvest' ? n('phP') : 0,
+    'รายได้รวม (จริง)': revenue,
+    'ต้นทุนที่จ่ายจริง': cost,
+    'กำไรสุทธิรอบนี้': profit,
+    'ปุ๋ย (กก./ต้น) รอบนี้': currentPalmAct==='fertilize' ? n('pfPT') : 0,
+    'ปุ๋ยสะสมแล้ว (กก./ต้น)': currentPalmAct==='fertilize' ? (n('pfAc')+n('pfPT')) : 0,
+    'ปุ๋ยคงเหลือ (กก./ต้น)': currentPalmAct==='fertilize'&&currentPalmFertType==='main' ? Math.max(0,PALM_FERT_ANNUAL-n('pfAc')-n('pfPT')) : 0,
+    'จำนวนต้นที่ตัดแต่ง': currentPalmAct==='prune' ? n('ppT') : 0,
+    'จำนวนแรงงาน (คน)': currentPalmAct==='maintain' ? n('pmW') : 0,
+    'จำนวนวัน': currentPalmAct==='maintain' ? (n('pmDy')||1) : 0,
+    'ผู้บันทึก/คนงาน': document.getElementById('pWorker').value,
+    'วันที่ดำเนินการ': document.getElementById('pDate').value,
+    'หมายเหตุ/รูปภาพ': note,
+  }};
+
+  const res = document.getElementById('pResult');
+  res.style.display='block'; res.textContent='กำลังบันทึก...'; toast('กำลังส่งข้อมูล...');
+  try {
+    const r = await fetch(PALM_API, { method:'POST', body:JSON.stringify(body) });
+    const j = await r.json();
+    if (j.status==='ok') {
+      res.textContent = `✅ บันทึกสำเร็จ\nLog ID: ${j.logId}` + (revenue?`\nรายได้: ฿${revenue.toLocaleString('th-TH')}`:'') + (currentPalmAct==='harvest'?`\nกำไร: ฿${profit.toLocaleString('th-TH')}`:'');
+      toast('✅ บันทึกสำเร็จ!');
+      selectedTreeForForm = null;
+      document.getElementById('palmTreeBanner').classList.add('hidden');
+    } else { res.textContent='Error: '+(j.error||'unknown'); toast('❌ เกิดข้อผิดพลาด'); }
+  } catch(e) { res.textContent='Error: '+e.message; toast('❌ '+e.message.slice(0,30)); }
+}
+
+// ══════════════════════════════════════════
+// RUBBER FORM LOGIC
+// ══════════════════════════════════════════
+const RUBBER_TREES_COUNT = 200;
+const RUBBER_FERT_ANNUAL = 6, RUBBER_FERT_BAG = 50;
+const RUBBER_FERT_TYPES = {
+  main:      { hint:'15-15-15 / 13-13-21 / 0-0-60 / 46-0-0 ยูเรีย · เป้า 6 กก./ต้น/ปี', bagKg:50, ptLbl:'ปุ๋ยรอบนี้ (กก./ต้น)', bpLbl:'ราคา (บาท/กระสอบ 50กก.)' },
+  secondary: { hint:'แมกนีเซียม / กำมะถัน / โดโลไมท์ · 1-2 กก./ต้น',                   bagKg:25, ptLbl:'ปริมาณ (กก./ต้น)',     bpLbl:'ราคา (บาท/ถุง 25กก.)' },
+  micro:     { hint:'โบรอน / ซิงค์ · 0.05-0.1 กก./ต้น',                                 bagKg:10, ptLbl:'ปริมาณ (กก./ต้น)',     bpLbl:'ราคา (บาท/ถุง 10กก.)' }
+};
+const RUBBER_PLANS = {
+  tap: [
+    { val:'TP-ALL', label:'TP-ALL กรีดยางทั้งสวน', hint:'กรีดครึ่งลำ 3 วัน/สัปดาห์' },
+    { val:'TP-01',  label:'TP-01 กรีดแถว A1-A7',   hint:'แถวขวา' },
+    { val:'TP-02',  label:'TP-02 กรีดแถว A8-A14',  hint:'แถวซ้าย' },
+  ],
+  fertilize: [
+    { val:'RF-05',  label:'RF-05 ปุ๋ยหลักรอบ พ.ค.',  hint:'15-15-15' },
+    { val:'RF-09',  label:'RF-09 ปุ๋ยหลักรอบ ก.ย.',  hint:'13-13-21' },
+    { val:'RF-SEC', label:'RF-SEC ธาตุรอง',           hint:'MgSO4 / Dolomite' },
+    { val:'RF-MIC', label:'RF-MIC ธาตุเสริม',         hint:'Borax / ZnSO4' },
+  ],
+  spray: [
+    { val:'SP-FUN', label:'SP-FUN ฉีดกันเชื้อรา',    hint:'Ridomil · ทุก 2 เดือน' },
+    { val:'SP-ETH', label:'SP-ETH ยาเร่งน้ำยาง',     hint:'Ethephon 2.5%' },
+    { val:'SP-WEE', label:'SP-WEE กำจัดวัชพืช',      hint:'ระวังโคนต้น' },
+    { val:'SP-FOL', label:'SP-FOL ปุ๋ยทางใบ',        hint:'ช่วงแตกใบอ่อน' },
+  ],
+  maintain: [
+    { val:'RM-01', label:'RM-01 ตัดหญ้า',            hint:'ทุก 3 เดือน' },
+    { val:'RM-02', label:'RM-02 ซ่อมทางน้ำ',         hint:'ตรวจฤดูฝน' },
+    { val:'RM-03', label:'RM-03 ลอกคลอง',            hint:'ก่อนฤดูฝน' },
+  ],
+  replant: [
+    { val:'RP-01', label:'RP-01 ปลูกซ่อมพันธุ์เดิม', hint:'RRIM600 / RRIT408' },
+    { val:'RP-02', label:'RP-02 ปลูกซ่อมพันธุ์ใหม่', hint:'เลือกพันธุ์ตามแนะนำ' },
+  ],
+};
+const RUBBER_TYPE_LABELS = { tap:'กรีดยาง', fertilize:'ใส่ปุ๋ย', spray:'ฉีดพ่น', maintain:'ดูแลพื้นที่', replant:'ปลูกยางซ่อม' };
+
+let currentRubberAct = 'tap';
+let currentRubberFertType = 'main';
+
+function initRubberForm() {
+  document.getElementById('rDate').value = new Date().toISOString().split('T')[0];
+  setRubberPlanOptions('tap');
+  updateRubberFertHint();
+}
+
+function setRubberPlanOptions(act) {
+  const sel = document.getElementById('rPlanRef');
+  sel.innerHTML = RUBBER_PLANS[act].map(p=>`<option value="${p.val}" data-hint="${p.hint}">${p.label}</option>`).join('');
+  updateRubberHint();
+}
+
+function updateRubberHint() {
+  const sel = document.getElementById('rPlanRef');
+  const opt = sel.options[sel.selectedIndex];
+  document.getElementById('rPlanHint').textContent = opt ? opt.dataset.hint : '';
+}
+
+function setRubberAct(act, btn) {
+  currentRubberAct = act;
+  document.querySelectorAll('#rubberForm .act-tabs:first-of-type .act-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  setRubberPlanOptions(act);
+  ['rubberTapF','rubberFertF','rubberSprayF','rubberMaintainF','rubberReplantF'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  const map = { tap:'rubberTapF', fertilize:'rubberFertF', spray:'rubberSprayF', maintain:'rubberMaintainF', replant:'rubberReplantF' };
+  document.getElementById(map[act]).classList.remove('hidden');
+  rubberRecalc();
+}
+
+function setRubberFertType(type, btn) {
+  currentRubberFertType = type;
+  document.querySelectorAll('#rubberFertTypeTabs .act-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const ft = RUBBER_FERT_TYPES[type];
+  document.getElementById('rFertHint').textContent = ft.hint;
+  document.getElementById('rfPTLbl').textContent = ft.ptLbl;
+  document.getElementById('rfBPLbl').textContent = ft.bpLbl;
+  document.getElementById('rfAccumWrap').style.display = type==='main' ? '' : 'none';
+  ['rfPT','rfBP','rfAc'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  rubberRecalc();
+}
+
+function updateRubberFertHint() {
+  document.getElementById('rFertHint').textContent = RUBBER_FERT_TYPES[currentRubberFertType].hint;
+}
+
+function rubberRecalc() {
+  if (currentRubberAct === 'tap') {
+    const rev  = n('rtW')*n('rtP');
+    const prof = rev - n('rtW')*n('rtL') - n('rtO');
+    document.getElementById('rtRev').textContent    = thb(rev);
+    const ep = document.getElementById('rtProfit');
+    ep.textContent = thb(prof);
+    ep.style.color = prof>=0 ? 'var(--r4)' : 'var(--red)';
+  } else if (currentRubberAct === 'fertilize') {
+    const ft   = RUBBER_FERT_TYPES[currentRubberFertType];
+    const bags = Math.ceil((n('rfPT')*RUBBER_TREES_COUNT)/ft.bagKg);
+    const cost = bags*n('rfBP');
+    const rem  = currentRubberFertType==='main' ? Math.max(0,RUBBER_FERT_ANNUAL-n('rfAc')-n('rfPT')) : null;
+    document.getElementById('rfCost').textContent   = cost>0 ? thb(cost) : '— บาท';
+    document.getElementById('rfRemain').textContent = rem!==null ? rem.toFixed(1)+' กก./ต้น' : '—';
+  } else if (currentRubberAct === 'spray') {
+    document.getElementById('rsCost').textContent = thb(n('rsChem')+n('rsW')*n('rsWage'));
+  } else if (currentRubberAct === 'maintain') {
+    document.getElementById('rmCost').textContent = thb(n('rmW')*n('rmD')*(n('rmDy')||1)+n('rmM'));
+  } else if (currentRubberAct === 'replant') {
+    document.getElementById('rrCost').textContent = thb(n('rrN')*n('rrPrice')+n('rrLabor'));
+  }
+}
+
+async function submitRubberForm() {
+  if (!RUBBER_API) { toast('กรุณาตั้งค่า URL ยางพาราก่อน','rubber'); showPage('setup'); return; }
+  const ft = RUBBER_FERT_TYPES[currentRubberFertType];
+  let revenue=0, cost=0, profit=0;
+
+  if (currentRubberAct==='tap') {
+    revenue = n('rtW')*n('rtP'); cost = n('rtW')*n('rtL')+n('rtO'); profit = revenue-cost;
+  } else if (currentRubberAct==='fertilize') {
+    const bags = Math.ceil((n('rfPT')*RUBBER_TREES_COUNT)/ft.bagKg);
+    cost = bags*n('rfBP');
+  } else if (currentRubberAct==='spray') {
+    cost = n('rsChem')+n('rsW')*n('rsWage');
+  } else if (currentRubberAct==='maintain') {
+    cost = n('rmW')*n('rmD')*(n('rmDy')||1)+n('rmM');
+  } else if (currentRubberAct==='replant') {
+    cost = n('rrN')*n('rrPrice')+n('rrLabor');
+  }
+
+  const body = { action:'addLog', data:{
+    'ประเภทกิจกรรม': RUBBER_TYPE_LABELS[currentRubberAct],
+    'รหัสแผนงาน (Plan_Ref)': document.getElementById('rPlanRef').value,
+    'น้ำหนักที่ได้จริง (กก.)': currentRubberAct==='tap' ? n('rtW') : 0,
+    'ราคาขายต่อหน่วย': currentRubberAct==='tap' ? n('rtP') : 0,
+    'รายได้รวม (จริง)': revenue,
+    'ต้นทุนที่จ่ายจริง': cost,
+    'กำไรสุทธิรอบนี้': profit,
+    'ปุ๋ย (กก./ต้น) รอบนี้': currentRubberAct==='fertilize' ? n('rfPT') : 0,
+    'ปุ๋ยสะสมแล้ว (กก./ต้น)': currentRubberAct==='fertilize' ? (n('rfAc')+n('rfPT')) : 0,
+    'ประเภทยา/สารเคมี': currentRubberAct==='spray' ? document.getElementById('rsType').value : '',
+    'จำนวนต้นที่ฉีด': currentRubberAct==='spray' ? n('rsT') : 0,
+    'จำนวนต้นปลูกซ่อม': currentRubberAct==='replant' ? n('rrN') : 0,
+    'จำนวนแรงงาน (คน)': currentRubberAct==='maintain' ? n('rmW') : (currentRubberAct==='spray' ? n('rsW') : 0),
+    'จำนวนวัน': currentRubberAct==='maintain' ? (n('rmDy')||1) : 0,
+    'ผู้บันทึก/คนงาน': document.getElementById('rWorker').value,
+    'วันที่ดำเนินการ': document.getElementById('rDate').value,
+    'หมายเหตุ/รูปภาพ': document.getElementById('rNote').value,
+  }};
+
+  const res = document.getElementById('rResult');
+  res.style.display='block'; res.textContent='กำลังบันทึก...'; toast('กำลังส่งข้อมูล...','rubber');
+  try {
+    const r = await fetch(RUBBER_API, { method:'POST', body:JSON.stringify(body) });
+    const j = await r.json();
+    if (j.status==='ok') {
+      res.textContent = `✅ บันทึกสำเร็จ\nLog ID: ${j.logId}` + (revenue?`\nรายได้: ฿${revenue.toLocaleString('th-TH')}`:'');
+      toast('✅ บันทึกสำเร็จ!','rubber');
+    } else { res.textContent='Error: '+(j.error||'unknown'); toast('❌ เกิดข้อผิดพลาด','rubber'); }
+  } catch(e) { res.textContent='Error: '+e.message; toast('❌ '+e.message.slice(0,30),'rubber'); }
+}
+
+// ══════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════
+function updateDashForFarm() {
+  document.getElementById('palmDash').classList.toggle('hidden',  currentFarm!=='palm');
+  document.getElementById('rubberDash').classList.toggle('hidden', currentFarm!=='rubber');
+  if (currentFarm==='palm'   && PALM_API)   loadPalmDash();
+  if (currentFarm==='rubber' && RUBBER_API) loadRubberDash();
+}
+
+function setT(id,v){ const e=document.getElementById(id); if(e){ e.textContent=v; e.style.height=''; e.style.width=''; } }
+function thb2(v){ return (v||0).toLocaleString('th-TH',{maximumFractionDigits:0}); }
+
+// ── PALM DASHBOARD ────────────────────────
+async function loadPalmDash() {
+  if (!PALM_API) return;
+  document.getElementById('connDot').className = 'conn-dot loading';
+  try {
+    const [sr, lr] = await Promise.all([
+      fetch(PALM_API+'?action=summary').then(r=>r.json()),
+      fetch(PALM_API+'?action=logs').then(r=>r.json()),
+    ]);
+    document.getElementById('connDot').className = 'conn-dot ok';
+    if (sr.status==='ok') renderPalmStats(sr.summary);
+    if (lr.status==='ok') { renderPalmFert(lr.data); renderPalmLogs(lr.data); }
+  } catch(e) {
+    document.getElementById('connDot').className = 'conn-dot err';
+    document.getElementById('pLogList').innerHTML = '<div style="text-align:center;padding:20px;color:var(--red);font-size:12px">เชื่อมต่อไม่ได้</div>';
+  }
+}
+
+function renderPalmStats(s) {
+  const profit = (s.totalRevenue||0)-(s.totalCost||0);
+  setT('pds_rev',    '฿'+thb2(s.totalRevenue));
+  setT('pds_profit', '฿'+thb2(profit));
+  setT('pds_wt',     thb2(s.totalWeight)+' กก.');
+  setT('pds_cnt',    (s.recordCount||0)+' รายการ');
+  const ep = document.getElementById('pds_profit');
+  if (ep) ep.style.color = profit>=0 ? 'var(--g3)' : 'var(--red)';
+}
+
+function renderPalmFert(data) {
+  if (!data?.length) return;
+  const fertA = data.filter(r=>r['ประเภทกิจกรรม']==='ใส่ปุ๋ย'&&r['โซนพื้นที่']==='ปาล์มเล็ก').reduce((s,r)=>s+(parseFloat(r['ปุ๋ย (กก./ต้น) รอบนี้'])||0),0);
+  const fertB = data.filter(r=>r['ประเภทกิจกรรม']==='ใส่ปุ๋ย'&&r['โซนพื้นที่']==='ปาล์มใหญ่').reduce((s,r)=>s+(parseFloat(r['ปุ๋ย (กก./ต้น) รอบนี้'])||0),0);
+  const pctA = Math.min(100, fertA/PALM_FERT_ANNUAL*100);
+  const pctB = Math.min(100, fertB/PALM_FERT_ANNUAL*100);
+  setT('pfA_pct', pctA.toFixed(0)+'%'); setT('pfA_done', fertA.toFixed(1)+' กก./ต้น');
+  setT('pfA_rem', 'คงเหลือ '+Math.max(0,PALM_FERT_ANNUAL-fertA).toFixed(1)+' กก.');
+  setT('pfB_pct', pctB.toFixed(0)+'%'); setT('pfB_done', fertB.toFixed(1)+' กก./ต้น');
+  setT('pfB_rem', 'คงเหลือ '+Math.max(0,PALM_FERT_ANNUAL-fertB).toFixed(1)+' กก.');
+  setTimeout(()=>{
+    document.getElementById('pfA_bar').style.width = pctA+'%';
+    document.getElementById('pfB_bar').style.width = pctB+'%';
+  }, 200);
+}
+
+function renderPalmLogs(data) {
+  if (!data?.length) { document.getElementById('pLogList').innerHTML='<div style="text-align:center;padding:20px;color:var(--ink3);font-size:12px">ยังไม่มีบันทึก</div>'; return; }
+  const sorted = [...data].sort((a,b)=>new Date(b['วันที่ดำเนินการ']||'')-new Date(a['วันที่ดำเนินการ']||'')).slice(0,15);
+  const typeClass = { เก็บเกี่ยว:'harvest', ใส่ปุ๋ย:'fert', ตัดแต่งทางใบ:'prune', ดูแลพื้นที่:'maintain' };
+  document.getElementById('pLogList').innerHTML = sorted.map(row=>{
+    const type = row['ประเภทกิจกรรม']||'';
+    const rev  = parseFloat(row['รายได้รวม (จริง)'])||0;
+    const cost = parseFloat(row['ต้นทุนที่จ่ายจริง'])||0;
+    const wt   = parseFloat(row['น้ำหนักที่ได้จริง (กก.)'])||0;
+    const isH  = type==='เก็บเกี่ยว';
+    const amtHtml = isH&&rev>0 ? `<div class="log-amt-pos">฿${thb2(rev)}</div>` : cost>0 ? `<div class="log-amt-neg">฿${thb2(cost)}</div>` : '';
+    return `<div class="log-item">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="log-type ${typeClass[type]||''}">${type}</div>
+          <div class="log-meta">${row['วันที่ดำเนินการ']||'—'} · ${row['โซนพื้นที่']||'—'} · ${row['รหัสแผนงาน (Plan_Ref)']||''}</div>
+          ${wt&&isH?`<div style="font-size:10px;color:var(--ink3)">${thb2(wt)} กก.</div>`:''}
+        </div>
+        ${amtHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── RUBBER DASHBOARD ──────────────────────
+async function loadRubberDash() {
+  if (!RUBBER_API) return;
+  document.getElementById('connDot').className = 'conn-dot loading rubber';
+  try {
+    const [sr, lr] = await Promise.all([
+      fetch(RUBBER_API+'?action=summary').then(r=>r.json()),
+      fetch(RUBBER_API+'?action=logs').then(r=>r.json()),
+    ]);
+    document.getElementById('connDot').className = 'conn-dot ok rubber';
+    if (sr.status==='ok') renderRubberStats(sr.summary);
+    if (lr.status==='ok') { renderRubberFert(lr.data); renderRubberLogs(lr.data); }
+  } catch(e) {
+    document.getElementById('connDot').className = 'conn-dot err';
+    document.getElementById('rLogList').innerHTML = '<div style="text-align:center;padding:20px;color:var(--red);font-size:12px">เชื่อมต่อไม่ได้</div>';
+  }
+}
+
+function renderRubberStats(s) {
+  const profit = (s.totalRevenue||0)-(s.totalCost||0);
+  setT('rds_rev',    '฿'+thb2(s.totalRevenue));
+  setT('rds_profit', '฿'+thb2(profit));
+  setT('rds_wt',     thb2(s.totalWeight)+' กก.');
+  setT('rds_cnt',    (s.recordCount||0)+' รายการ');
+  const ep = document.getElementById('rds_profit');
+  if (ep) ep.style.color = profit>=0 ? 'var(--r3)' : 'var(--red)';
+}
+
+function renderRubberFert(data) {
+  if (!data?.length) return;
+  const fertTotal = data.filter(r=>r['ประเภทกิจกรรม']==='ใส่ปุ๋ย').reduce((s,r)=>s+(parseFloat(r['ปุ๋ย (กก./ต้น) รอบนี้'])||0),0);
+  const pct = Math.min(100, fertTotal/RUBBER_FERT_ANNUAL*100);
+  setT('rfF_pct',  pct.toFixed(0)+'%');
+  setT('rfF_done', fertTotal.toFixed(1)+' กก./ต้น ใส่แล้ว');
+  setT('rfF_rem',  'คงเหลือ '+Math.max(0,RUBBER_FERT_ANNUAL-fertTotal).toFixed(1)+' กก./ต้น');
+  setTimeout(()=>{ document.getElementById('rfF_bar').style.width = pct+'%'; }, 200);
+}
+
+function renderRubberLogs(data) {
+  if (!data?.length) { document.getElementById('rLogList').innerHTML='<div style="text-align:center;padding:20px;color:var(--ink3);font-size:12px">ยังไม่มีบันทึก</div>'; return; }
+  const sorted = [...data].sort((a,b)=>new Date(b['วันที่ดำเนินการ']||'')-new Date(a['วันที่ดำเนินการ']||'')).slice(0,15);
+  const typeClass = { กรีดยาง:'rubber-tap', ใส่ปุ๋ย:'fert', ดูแลพื้นที่:'maintain', ฉีดพ่น:'spray', ปลูกยางซ่อม:'replant' };
+  document.getElementById('rLogList').innerHTML = sorted.map(row=>{
+    const type = row['ประเภทกิจกรรม']||'';
+    const rev  = parseFloat(row['รายได้รวม (จริง)'])||0;
+    const cost = parseFloat(row['ต้นทุนที่จ่ายจริง'])||0;
+    const wt   = parseFloat(row['น้ำหนักที่ได้จริง (กก.)'])||0;
+    const isT  = type==='กรีดยาง';
+    const amtHtml = isT&&rev>0 ? `<div class="log-amt-rpos">฿${thb2(rev)}</div>` : cost>0 ? `<div class="log-amt-neg">฿${thb2(cost)}</div>` : '';
+    return `<div class="log-item">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="log-type ${typeClass[type]||''}">${type}</div>
+          <div class="log-meta">${row['วันที่ดำเนินการ']||'—'} · ${row['รหัสแผนงาน (Plan_Ref)']||''}</div>
+          ${wt&&isT?`<div style="font-size:10px;color:var(--ink3)">${thb2(wt)} กก.</div>`:''}
+        </div>
+        ${amtHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════
+let toastTimer;
+function toast(msg, type='palm') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className   = type==='rubber' ? 'show rubber' : 'show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.className='', 2500);
+}
+</script>
+</body>
+</html>

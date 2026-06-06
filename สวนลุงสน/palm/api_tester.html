@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>สวนปาล์มลุงสน — API Tester</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#222;background:#f5f5f5}
+.topbar{background:#2d6a4f;border-radius:12px 12px 0 0;padding:16px 22px}
+.topbar h1{font-size:18px;font-weight:600;color:#fff;margin-bottom:3px}
+.topbar p{font-size:12px;color:rgba(255,255,255,0.7)}
+.body{background:#fff;border:1px solid #e0e0e0;border-top:none;border-radius:0 0 12px 12px;padding:20px;margin-bottom:20px}
+.section{border:1px solid #e0e0e0;border-radius:10px;padding:16px 18px;margin-bottom:14px}
+.section h2{font-size:13px;font-weight:600;color:#2d6a4f;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.tag{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:500}
+.tag-green{background:#e1f5ee;color:#0f6e56}
+.tag-amber{background:#faeeda;color:#7a4700}
+label{display:block;font-size:11px;color:#666;margin-bottom:3px;margin-top:10px}
+input,select{width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:7px;font-size:13px}
+input:focus,select:focus{outline:none;border-color:#2d6a4f;box-shadow:0 0 0 2px #e1f5ee}
+input[readonly]{cursor:default}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px}
+button{padding:9px 20px;background:#2d6a4f;color:#fff;border:none;border-radius:7px;font-size:13px;cursor:pointer;margin-top:12px}
+button:hover{background:#235a3e}
+button.sec{background:#f0f0f0;color:#444;margin-left:8px}
+button.sec:hover{background:#e0e0e0}
+pre{background:#f5f5f5;border-radius:7px;padding:12px;font-size:11px;overflow-x:auto;max-height:180px;white-space:pre-wrap;margin-top:10px;border-left:3px solid #2d6a4f}
+.url-input{font-size:11px;color:#2d6a4f;font-family:monospace}
+.divider{border:none;border-top:1px dashed #e0e0e0;margin:12px 0}
+.activity-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;margin-bottom:14px}
+.tab-btn{padding:7px 16px;border:1px solid #ccc;border-radius:20px;background:#f5f5f5;font-size:12px;cursor:pointer;color:#555;margin-top:0}
+.tab-btn.active{background:#2d6a4f;color:#fff;border-color:#2d6a4f}
+.tab-btn:hover:not(.active){background:#e8f5ee;border-color:#2d6a4f;color:#2d6a4f}
+.hidden{display:none}
+.hint{font-size:10px;color:#888;margin-top:4px;font-style:italic}
+.url-status{font-size:12px;color:#0f6e56;margin-left:10px;font-weight:500}
+
+/* Summary boxes */
+.summary-box{border-radius:10px;padding:14px 16px;margin-top:12px}
+.summary-box h3{font-size:12px;font-weight:600;margin-bottom:10px}
+.s-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px dashed rgba(0,0,0,0.08);font-size:12px}
+.s-row:last-child{border-bottom:none;padding-top:8px;margin-top:2px}
+.s-row .lbl{color:#555}
+.s-row .val{font-weight:600}
+.s-row.total .val{font-size:15px}
+.s-row.profit-pos .val{color:#0f6e56}
+.s-row.profit-neg .val{color:#c0392b}
+
+/* Color schemes per activity */
+.box-harvest{background:#e8f5ee;border:1px solid #a8d5c2}
+.box-harvest h3{color:#0f6e56}
+.box-harvest .val{color:#0f6e56}
+.box-harvest .s-row.cost .val{color:#c0392b}
+
+.box-fert{background:#f0f8ff;border:1px solid #90c0e0}
+.box-fert h3{color:#1a5080}
+.box-fert .val{color:#1a5080}
+
+.box-prune{background:#fdf5e8;border:1px solid #e8c97a}
+.box-prune h3{color:#7a4700}
+.box-prune .val{color:#7a4700}
+
+.box-maintain{background:#f5f0fc;border:1px solid #c5a8e0}
+.box-maintain h3{color:#5a2d82}
+.box-maintain .val{color:#5a2d82}
+
+/* Progress bar */
+.prog-wrap{width:100%;background:rgba(0,0,0,0.08);border-radius:20px;height:10px;margin:6px 0 2px;overflow:hidden}
+.prog-bar{height:10px;border-radius:20px;background:#2d6a4f;transition:width 0.3s}
+.prog-label{font-size:10px;color:#555;text-align:right}
+
+/* Input color themes */
+.inp-green{background:#e8f5ee;color:#0f6e56;border-color:#a8d5c2;font-weight:700;font-size:14px}
+.inp-red{background:#fdecea;color:#c0392b;border-color:#f0a8a8;font-weight:700;font-size:14px}
+.inp-blue{background:#e8f0ff;color:#1a4080;border-color:#90b0e0;font-weight:700;font-size:14px}
+.inp-amber{background:#faeeda;color:#7a4700;border-color:#e8b84b;font-weight:700;font-size:14px}
+.inp-profit{font-size:15px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>🌴 สวนปาล์มลุงสน — API Tester</h1>
+  <p>ใส่ URL ของ Apps Script Web App แล้วทดสอบได้เลย</p>
+</div>
+<div class="body">
+
+  <!-- URL -->
+  <div class="section">
+    <h2>ตั้งค่า API URL</h2>
+    <label>Apps Script Web App URL</label>
+    <input type="url" id="apiUrl" class="url-input" placeholder="https://script.google.com/macros/s/XXXXXXX/exec">
+    <button onclick="saveUrl()">บันทึก URL</button>
+    <span id="urlStatus" class="url-status"></span>
+  </div>
+
+  <!-- GET -->
+  <div class="section">
+    <h2>อ่านข้อมูล (GET) <span class="tag tag-green">doGet</span></h2>
+    <label>เลือกข้อมูลที่ต้องการ</label>
+    <select id="getAction">
+      <option value="logs">Activity_Logs — บันทึกกิจกรรม</option>
+      <option value="master">Master Plan — แผนงาน 13 รายการ</option>
+      <option value="map">Palm Map — ตำแหน่งต้นปาล์ม 175 ต้น</option>
+      <option value="summary">Summary — สรุปรายได้/กำไร</option>
+    </select>
+    <button onclick="doGet()">ดึงข้อมูล</button>
+    <button class="sec" onclick="clearResult('getResult')">ล้าง</button>
+    <pre id="getResult">— ผลลัพธ์จะแสดงที่นี่ —</pre>
+  </div>
+
+  <!-- POST -->
+  <div class="section">
+    <h2>บันทึกกิจกรรม (POST) <span class="tag tag-amber">doPost</span></h2>
+
+    <label>ประเภทกิจกรรม</label>
+    <div class="activity-tabs">
+      <button class="tab-btn active" onclick="setActivity('harvest',this)">🌿 เก็บเกี่ยว</button>
+      <button class="tab-btn" onclick="setActivity('fertilize',this)">🌱 ใส่ปุ๋ย</button>
+      <button class="tab-btn" onclick="setActivity('prune',this)">✂️ ตัดแต่งทางใบ</button>
+      <button class="tab-btn" onclick="setActivity('maintain',this)">🔧 ดูแลพื้นที่</button>
+    </div>
+
+    <label>รหัสแผนงาน</label>
+    <select id="planRef" onchange="updateHint(); recalc()"></select>
+    <p class="hint" id="planHint"></p>
+
+    <label>โซนพื้นที่</label>
+    <select id="zone" onchange="recalc()">
+      <option value="ปาล์มเล็ก">Zone A — ปาล์มเล็ก (52 ต้น)</option>
+      <option value="ปาล์มใหญ่">Zone B — ปาล์มใหญ่ (125 ต้น)</option>
+      <option value="ทั้งหมด">ทั้งสวน (177 ต้น)</option>
+    </select>
+
+    <!-- ══════════════ เก็บเกี่ยว ══════════════ -->
+    <div id="harvestFields" class="">
+      <div class="grid2">
+        <div>
+          <label>น้ำหนักที่ได้ (กก.)</label>
+          <input type="number" id="hvWeight" placeholder="0" min="0" step="0.5" oninput="recalc()">
+        </div>
+        <div>
+          <label>ราคาขาย/กก. (บาท)</label>
+          <input type="number" id="hvPrice" placeholder="เช่น 8.50" step="0.25" min="0" oninput="recalc()">
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>ค่าแรงเก็บเกี่ยว/กก. (บาท)</label>
+          <input type="number" id="hvLaborRate" placeholder="1.00" step="0.25" min="0" value="1" oninput="recalc()">
+        </div>
+        <div>
+          <label>ค่าใช้จ่ายอื่น (บาท)</label>
+          <input type="number" id="hvOther" placeholder="0" min="0" oninput="recalc()">
+        </div>
+      </div>
+      <div class="summary-box box-harvest" id="hvSummary">
+        <h3>📊 สรุปผลการเก็บเกี่ยวรอบนี้</h3>
+        <div class="s-row"><span class="lbl">รายได้จากการขาย</span><span class="val" id="hv_revenue">0 บาท</span></div>
+        <div class="s-row cost"><span class="lbl">ค่าแรงเก็บเกี่ยว</span><span class="val" id="hv_labor">0 บาท</span></div>
+        <div class="s-row cost"><span class="lbl">ค่าใช้จ่ายอื่นๆ</span><span class="val" id="hv_other">0 บาท</span></div>
+        <div class="s-row cost total"><span class="lbl">ต้นทุนรวม</span><span class="val" id="hv_totalCost">0 บาท</span></div>
+        <div class="s-row total profit-pos" id="hv_profitRow"><span class="lbl">กำไรสุทธิรอบนี้</span><span class="val inp-profit" id="hv_profit">0 บาท</span></div>
+      </div>
+    </div>
+
+    <!-- ══════════════ ใส่ปุ๋ย ══════════════ -->
+    <div id="fertilizeFields" class="hidden">
+
+      <!-- ประเภทปุ๋ย selector -->
+      <label>ประเภทปุ๋ย</label>
+      <div class="activity-tabs" id="fertTypeTabs">
+        <button class="tab-btn active" onclick="setFertType('main',this)">🌿 ปุ๋ยหลัก</button>
+        <button class="tab-btn" onclick="setFertType('secondary',this)">🪨 ธาตุอาหารรอง</button>
+        <button class="tab-btn" onclick="setFertType('micro',this)">🔬 ธาตุอาหารเสริม</button>
+      </div>
+
+      <!-- hint แต่ละประเภท -->
+      <div id="fzTypeHint" style="font-size:10px;color:#888;margin-bottom:8px;font-style:italic;padding:6px 10px;background:#f5f5f5;border-radius:6px;border-left:3px solid #2d6a4f">
+        ปุ๋ยหลัก N-P-K สูตร 15-15-15 / 13-13-21 / 14-4-24 / 0-0-60 · เป้า 9 กก./ต้น/ปี (3 รอบ × 3 กก.)
+      </div>
+
+      <!-- ชื่อ/สูตรปุ๋ย -->
+      <label>ชื่อ/สูตรปุ๋ย</label>
+      <select id="fzFormula" onchange="recalc()"></select>
+
+      <div class="grid3" style="margin-top:4px">
+        <div>
+          <label id="fzPerTreeLabel">ปุ๋ยรอบนี้ (กก./ต้น)</label>
+          <input type="number" id="fzPerTree" placeholder="เช่น 3" step="0.1" min="0" oninput="recalc()">
+        </div>
+        <div>
+          <label id="fzBagLabel">ราคาปุ๋ย (บาท/กระสอบ 50กก.)</label>
+          <input type="number" id="fzBagPrice" placeholder="เช่น 850" min="0" oninput="recalc()">
+        </div>
+        <div id="fzAccumWrap">
+          <label>ใส่สะสมแล้วปีนี้ (กก./ต้น)</label>
+          <input type="number" id="fzAccum" placeholder="เช่น 3" step="0.5" min="0" oninput="recalc()">
+        </div>
+      </div>
+
+      <!-- summary: ปุ๋ยหลัก -->
+      <div class="summary-box box-fert" id="fzMainSummary">
+        <h3>📊 สรุปการใส่ปุ๋ยหลักรอบนี้</h3>
+        <div class="s-row"><span class="lbl">จำนวนต้นในโซน</span><span class="val" id="fz_trees">—</span></div>
+        <div class="s-row"><span class="lbl">ปุ๋ยรอบนี้รวม</span><span class="val" id="fz_total">—</span></div>
+        <div class="s-row"><span class="lbl">กระสอบที่ต้องใช้ (ปัดขึ้น)</span><span class="val" id="fz_bags">—</span></div>
+        <div class="s-row total"><span class="lbl">ต้นทุนปุ๋ยรอบนี้</span><span class="val" id="fz_cost">—</span></div>
+        <div class="divider"></div>
+        <div class="s-row"><span class="lbl">เป้าทั้งปี (9 กก./ต้น)</span><span class="val" id="fz_annual">—</span></div>
+        <div class="s-row"><span class="lbl">สะสมก่อนรอบนี้</span><span class="val" id="fz_before">—</span></div>
+        <div class="s-row"><span class="lbl">หลังรอบนี้ รวมแล้ว</span><span class="val" id="fz_after">—</span></div>
+        <div style="margin:8px 0 4px">
+          <div class="prog-wrap"><div class="prog-bar" id="fz_bar" style="width:0%"></div></div>
+          <div class="prog-label" id="fz_pct">0% ของเป้าทั้งปี</div>
+        </div>
+        <div class="s-row total" id="fz_remainRow"><span class="lbl">คงเหลือที่ต้องใส่ปีนี้</span><span class="val" id="fz_remain">—</span></div>
+      </div>
+
+      <!-- summary: ธาตุอาหารรอง/เสริม -->
+      <div class="summary-box hidden" id="fzSupSummary" style="background:#f0f8ff;border:1px solid #90c0e0;border-radius:10px;padding:14px 16px;margin-top:12px">
+        <h3 id="fzSupTitle" style="font-size:12px;font-weight:600;color:#1a5080;margin-bottom:10px">📊 สรุปการใส่ธาตุอาหารรอง</h3>
+        <div class="s-row"><span class="lbl">จำนวนต้นในโซน</span><span class="val" id="fzs_trees">—</span></div>
+        <div class="s-row"><span class="lbl" id="fzs_amtLabel">ปริมาณรวมทั้งโซน</span><span class="val" id="fzs_total">—</span></div>
+        <div class="s-row"><span class="lbl">หน่วยบรรจุที่ต้องใช้</span><span class="val" id="fzs_bags">—</span></div>
+        <div class="s-row total"><span class="lbl">ต้นทุนรวม</span><span class="val" id="fzs_cost">—</span></div>
+        <div class="s-row"><span class="lbl">ต้นทุน/ต้น</span><span class="val" id="fzs_perTree">—</span></div>
+      </div>
+    </div>
+
+    <!-- ══════════════ ตัดแต่งทางใบ ══════════════ -->
+    <div id="pruneFields" class="hidden">
+      <div class="grid2">
+        <div>
+          <label>จำนวนต้นที่ตัด</label>
+          <input type="number" id="prTrees" placeholder="0" min="0" oninput="recalc()">
+        </div>
+        <div>
+          <label>ค่าแรง/ต้น (บาท)</label>
+          <input type="number" id="prRate" placeholder="เช่น 15" min="0" step="5" oninput="recalc()">
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>ค่าอุปกรณ์/ซ่อม (บาท)</label>
+          <input type="number" id="prEquip" placeholder="0" min="0" oninput="recalc()">
+        </div>
+        <div>
+          <label>ค่าใช้จ่ายอื่น (บาท)</label>
+          <input type="number" id="prOther" placeholder="0" min="0" oninput="recalc()">
+        </div>
+      </div>
+      <div class="summary-box box-prune" id="prSummary">
+        <h3>📊 สรุปการตัดแต่งทางใบรอบนี้</h3>
+        <div class="s-row"><span class="lbl">จำนวนต้นที่ตัด</span><span class="val" id="pr_trees">0 ต้น</span></div>
+        <div class="s-row"><span class="lbl">ค่าแรงตัดแต่ง</span><span class="val" id="pr_labor">0 บาท</span></div>
+        <div class="s-row"><span class="lbl">ค่าอุปกรณ์/ซ่อม</span><span class="val" id="pr_equip">0 บาท</span></div>
+        <div class="s-row"><span class="lbl">ค่าใช้จ่ายอื่น</span><span class="val" id="pr_other">0 บาท</span></div>
+        <div class="s-row total"><span class="lbl">ต้นทุนรวม</span><span class="val" id="pr_total">0 บาท</span></div>
+        <div class="s-row"><span class="lbl">ต้นทุนเฉลี่ย/ต้น</span><span class="val" id="pr_perTree">0 บาท/ต้น</span></div>
+      </div>
+    </div>
+
+    <!-- ══════════════ ดูแลพื้นที่ ══════════════ -->
+    <div id="maintainFields" class="hidden">
+      <div class="grid2">
+        <div>
+          <label>จำนวนแรงงาน (คน)</label>
+          <input type="number" id="mtWorkers" placeholder="0" min="0" oninput="recalc()">
+        </div>
+        <div>
+          <label>ค่าแรง/คน/วัน (บาท)</label>
+          <input type="number" id="mtDayRate" placeholder="เช่น 350" min="0" step="50" oninput="recalc()">
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>จำนวนวันทำงาน</label>
+          <input type="number" id="mtDays" placeholder="1" min="1" value="1" oninput="recalc()">
+        </div>
+        <div>
+          <label>ค่าวัสดุ/สารเคมี (บาท)</label>
+          <input type="number" id="mtMaterial" placeholder="0" min="0" oninput="recalc()">
+        </div>
+      </div>
+      <div>
+        <label>ค่าเช่าเครื่องจักร/อื่นๆ (บาท)</label>
+        <input type="number" id="mtMachine" placeholder="0" min="0" oninput="recalc()">
+      </div>
+      <div class="summary-box box-maintain" id="mtSummary">
+        <h3>📊 สรุปค่าใช้จ่ายดูแลพื้นที่</h3>
+        <div class="s-row"><span class="lbl">ค่าแรงทั้งหมด</span><span class="val" id="mt_labor">0 บาท</span></div>
+        <div class="s-row"><span class="lbl">ค่าวัสดุ/สารเคมี</span><span class="val" id="mt_material">0 บาท</span></div>
+        <div class="s-row"><span class="lbl">ค่าเครื่องจักร/อื่นๆ</span><span class="val" id="mt_machine">0 บาท</span></div>
+        <div class="s-row total"><span class="lbl">ต้นทุนรวม</span><span class="val" id="mt_total">0 บาท</span></div>
+        <div class="s-row"><span class="lbl">ต้นทุน/ไร่ (1.59 ไร่)</span><span class="val" id="mt_perRai">0 บาท/ไร่</span></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="grid2">
+      <div>
+        <label>ผู้บันทึก / คนงาน</label>
+        <input type="text" id="worker" placeholder="ชื่อ" value="สน">
+      </div>
+      <div>
+        <label>วันที่ดำเนินการ</label>
+        <input type="date" id="actDate">
+      </div>
+    </div>
+    <label>หมายเหตุ / ลิงก์รูปภาพ</label>
+    <input type="text" id="note" placeholder="บันทึกเพิ่มเติม">
+
+    <!-- ════ รูปภาพหน้างาน ════ -->
+    <div style="margin-top:12px;border:1px dashed #ccc;border-radius:8px;padding:12px 14px;background:#fafafa">
+      <div style="font-size:12px;font-weight:500;color:#2d6a4f;margin-bottom:8px">📷 รูปภาพหน้างาน (ไม่บังคับ)</div>
+      <input type="file" id="photoInput" accept="image/*" capture="environment"
+        style="font-size:12px;margin-bottom:8px" onchange="previewPhoto(this)">
+      <div id="photoPreview" style="display:none;margin-bottom:8px">
+        <img id="previewImg" style="width:100%;max-height:180px;object-fit:cover;border-radius:6px;border:1px solid #ddd">
+        <div id="photoInfo" style="font-size:10px;color:#888;margin-top:4px;text-align:center"></div>
+      </div>
+      <div style="font-size:10px;color:#888;margin-top:4px">
+        รูปจะถูกอัปโหลดไปยัง Google Drive อัตโนมัติหลังบันทึกสำเร็จ<br>
+        รองรับ JPG/PNG · ขนาดไม่เกิน 5 MB
+      </div>
+    </div>
+
+    <button onclick="doPost()">บันทึกลง Google Sheet</button>
+    <button class="sec" onclick="clearForm()">ล้างฟอร์ม</button>
+    <pre id="postResult">— ผลลัพธ์จะแสดงที่นี่ —</pre>
+  </div>
+</div>
+
+<script>
+const ZONE_TREES={'ปาล์มเล็ก':52,'ปาล์มใหญ่':125,'ทั้งหมด':177};
+const FERT_ANNUAL=9, FERT_BAG=50, FARM_RAI=1.59;
+
+const PLANS={
+  harvest:[
+    {val:'HV-99-S',   label:'HV-99-S — เก็บเกี่ยว Zone A ปาล์มเล็ก (ทุก 20 วัน)', hint:'คัดลูกร่วง 1-2 ลูก / เก็บทะลายสุก'},
+    {val:'HV-99-L',   label:'HV-99-L — เก็บเกี่ยว Zone B ปาล์มใหญ่ (ทุก 20 วัน)', hint:'ใช้เคียวด้ามยาวเกี่ยว'},
+    {val:'HV-99-ALL', label:'HV-99-ALL — เก็บเกี่ยวทั้งหมด Zone A+B รวม', hint:'บันทึกรวมเมื่อไม่สามารถแยก Zone ได้'},
+  ],
+  fertilize:[
+    // ปุ๋ยหลัก
+    {val:'FZ-05-S', label:'FZ-05-S — ใส่ปุ๋ยหลัก Zone A ปาล์มเล็ก (พฤษภาคม)', hint:'สูตร 15-15-15 หรือ 13-13-21', type:'main'},
+    {val:'FZ-05-L', label:'FZ-05-L — ใส่ปุ๋ยหลัก Zone B ปาล์มใหญ่ (พฤษภาคม)', hint:'สูตร 14-4-24 หรือ 0-0-60', type:'main'},
+    {val:'FZ-08-S', label:'FZ-08-S — ใส่ปุ๋ยหลัก Zone A ปาล์มเล็ก (สิงหาคม)', hint:'สูตร 15-15-15', type:'main'},
+    {val:'FZ-08-L', label:'FZ-08-L — ใส่ปุ๋ยหลัก Zone B ปาล์มใหญ่ (สิงหาคม)', hint:'สูตร 14-4-24', type:'main'},
+    {val:'FZ-10-S', label:'FZ-10-S — ใส่ปุ๋ยหลัก Zone A ปาล์มเล็ก (ตุลาคม)', hint:'สูตร 13-13-21', type:'main'},
+    {val:'FZ-10-L', label:'FZ-10-L — ใส่ปุ๋ยหลัก Zone B ปาล์มใหญ่ (ตุลาคม)', hint:'สูตร 14-4-24 หรือ 0-0-60', type:'main'},
+    {val:'FZ-ALL',  label:'FZ-ALL — ใส่ปุ๋ยหลักทั้งหมด Zone A+B รวม', hint:'บันทึกรวมเมื่อไม่สามารถแยก Zone ได้', type:'main'},
+    // ธาตุอาหารรอง
+    {val:'FZ-06-A', label:'FZ-06-A — แมกนีเซียม (Kieserite/MgSO₄)', hint:'1 กก./ต้น · ช่วยการสังเคราะห์แสง ใบเขียวเข้ม', type:'secondary'},
+    {val:'FZ-06-B', label:'FZ-06-B — กำมะถัน (Sulphur)', hint:'0.5–1 กก./ต้น · ช่วยการดูดซึม N-P-K ดีขึ้น', type:'secondary'},
+    {val:'FZ-06-C', label:'FZ-06-C — โดโลไมท์ (Dolomite)', hint:'2–3 กก./ต้น · ปรับ pH ดิน เพิ่ม Ca+Mg', type:'secondary'},
+    // ธาตุอาหารเสริม
+    {val:'FZ-07-A', label:'FZ-07-A — โบรอน (Borax/Solubor)', hint:'0.1 กก./ต้น · ช่วยผสมเกสร ลดทะลายฝ่อ', type:'micro'},
+    {val:'FZ-07-B', label:'FZ-07-B — สังกะสี (Zinc Sulphate)', hint:'0.1–0.2 กก./ต้น · ช่วยการเจริญเติบโตปลายยอด', type:'micro'},
+    {val:'FZ-07-C', label:'FZ-07-C — ธาตุอาหารเสริมรวม (ฉีดพ่นทางใบ)', hint:'ตามอัตราที่ผู้ผลิตแนะนำ', type:'micro'},
+  ],
+  prune:[
+    {val:'MT-99-S', label:'MT-99-S — ตัดแต่งทางใบ Zone A ปาล์มเล็ก', hint:'เหลือทางใบรองทะลาย 1-2 ใบ'},
+    {val:'MT-99-L', label:'MT-99-L — ตัดแต่งทางใบ Zone B ปาล์มใหญ่', hint:'ตัดตามรอบเก็บเกี่ยว'},
+    {val:'MT-99-ALL',label:'MT-99-ALL — ตัดแต่งทางใบทั้งสวน', hint:'บันทึกรวมเมื่อตัดทั้ง Zone'},
+  ],
+  maintain:[
+    {val:'MT-01-A', label:'MT-01-A — ตัดหญ้า/วัชพืช ทั้งสวน (ทุก 3 เดือน)', hint:'ใช้เครื่องตัดหญ้า'},
+    {val:'MT-02-A', label:'MT-02-A — กำจัดหญ้าด้วยสารเคมี', hint:'ระวังโคนต้นปาล์ม'},
+    {val:'MT-03-A', label:'MT-03-A — ซ่อมแซมทางน้ำ/ท่อระบาย', hint:'ตรวจช่วงฤดูฝน'},
+    {val:'MT-04-A', label:'MT-04-A — ลอกคลอง/กำจัดสิ่งกีดขวาง', hint:'ก่อนฤดูฝน'},
+    {val:'MT-05-A', label:'MT-05-A — ปลูกซ่อมต้นที่ตาย/โตช้า', hint:'เลือกพันธุ์เดิม'},
+  ],
+};
+const TYPE_LABELS={harvest:'เก็บเกี่ยว',fertilize:'ใส่ปุ๋ย',prune:'ตัดแต่งทางใบ',maintain:'ดูแลพื้นที่'};
+
+// ── Fertilizer type config ──────────────────────────────────
+const FERT_TYPES = {
+  main: {
+    label: 'ปุ๋ยหลัก N-P-K',
+    hint:  'สูตร 15-15-15 / 13-13-21 / 14-4-24 / 0-0-60 · เป้า 9 กก./ต้น/ปี (3 รอบ × 3 กก.)',
+    bagKg: 50, perTreeLabel: 'ปุ๋ยรอบนี้ (กก./ต้น)', bagLabel: 'ราคา (บาท/กระสอบ 50กก.)',
+    showAccum: true, showProgress: true,
+  },
+  secondary: {
+    label: 'ธาตุอาหารรอง (Mg, S, Ca)',
+    hint:  'แมกนีเซียม 1 กก./ต้น · กำมะถัน 0.5-1 กก./ต้น · โดโลไมท์ 2-3 กก./ต้น · ใส่ตามรอบหรือเมื่อพบอาการขาดธาตุ',
+    bagKg: 25, perTreeLabel: 'ปริมาณรอบนี้ (กก./ต้น)', bagLabel: 'ราคา (บาท/ถุง 25กก.)',
+    showAccum: false, showProgress: false,
+  },
+  micro: {
+    label: 'ธาตุอาหารเสริม (B, Zn, ...)',
+    hint:  'โบรอน 0.1 กก./ต้น · สังกะสี 0.1-0.2 กก./ต้น · ใส่ปีละ 1-2 ครั้งหรือเมื่อพบอาการขาดธาตุ',
+    bagKg: 10, perTreeLabel: 'ปริมาณรอบนี้ (กก./ต้น)', bagLabel: 'ราคา (บาท/ถุง 10กก.)',
+    showAccum: false, showProgress: false,
+  },
+};
+let currentFertType = 'main';
+let currentActivity='harvest';
+
+// Init
+document.getElementById('actDate').value=new Date().toISOString().split('T')[0];
+let API_URL=localStorage.getItem('palmApiUrl')||'';
+if(API_URL){document.getElementById('apiUrl').value=API_URL;document.getElementById('urlStatus').textContent='✓ URL บันทึกแล้ว';}
+setPlanOptions('harvest');
+recalc();
+
+function saveUrl(){
+  API_URL=document.getElementById('apiUrl').value.trim();
+  localStorage.setItem('palmApiUrl',API_URL);
+  document.getElementById('urlStatus').textContent='✓ บันทึกแล้ว';
+}
+
+function setPlanOptions(act){
+  const sel=document.getElementById('planRef');
+  if(act==='fertilize'){
+    const filtered=PLANS[act].filter(p=>p.type===currentFertType);
+    const opts=filtered.map(p=>`<option value="${p.val}" data-hint="${p.hint}">${p.label}</option>`).join('');
+    sel.innerHTML=opts;
+    document.getElementById('fzFormula').innerHTML=opts;
+    updateFzHint();
+  } else {
+    sel.innerHTML=PLANS[act].map(p=>`<option value="${p.val}" data-hint="${p.hint}">${p.label}</option>`).join('');
+    updateHint();
+  }
+}
+
+function updateHint(){
+  const sel=document.getElementById('planRef');
+  const opt=sel.options[sel.selectedIndex];
+  document.getElementById('planHint').textContent=opt?opt.dataset.hint:'';
+}
+
+function updateFzHint(){
+  const ft=FERT_TYPES[currentFertType];
+  document.getElementById('fzTypeHint').textContent=ft.hint;
+  document.getElementById('fzPerTreeLabel').textContent=ft.perTreeLabel;
+  document.getElementById('fzBagLabel').textContent=ft.bagLabel;
+  document.getElementById('fzAccumWrap').style.display=ft.showAccum?'':'none';
+  document.getElementById('fzMainSummary').classList.toggle('hidden',!ft.showProgress);
+  document.getElementById('fzSupSummary').classList.toggle('hidden',ft.showProgress);
+  if(!ft.showProgress){
+    document.getElementById('fzSupTitle').textContent='📊 สรุปการใส่'+ft.label+'รอบนี้';
+  }
+}
+
+function setFertType(type,btn){
+  currentFertType=type;
+  document.querySelectorAll('#fertTypeTabs .tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const filtered=PLANS['fertilize'].filter(p=>p.type===type);
+  const opts=filtered.map(p=>`<option value="${p.val}" data-hint="${p.hint}">${p.label}</option>`).join('');
+  document.getElementById('planRef').innerHTML=opts;
+  document.getElementById('fzFormula').innerHTML=opts;
+  ['fzPerTree','fzBagPrice','fzAccum'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  updateFzHint();
+  recalc();
+}
+
+function setActivity(act,btn){
+  currentActivity=act;
+  document.querySelectorAll('.tab-btn:not(#fertTypeTabs .tab-btn)').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  setPlanOptions(act);
+  ['harvestFields','fertilizeFields','pruneFields','maintainFields'].forEach(id=>
+    document.getElementById(id).classList.add('hidden'));
+  document.getElementById(
+    act==='harvest'?'harvestFields':act==='fertilize'?'fertilizeFields':
+    act==='prune'?'pruneFields':'maintainFields'
+  ).classList.remove('hidden');
+  recalc();
+}
+
+function n(id){return parseFloat(document.getElementById(id)?.value)||0;}
+function thb(v){return v.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' บาท';}
+function kg(v){return v.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+' กก.';}
+function set(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
+
+function recalc(){
+  if(currentActivity==='harvest')    calcHarvest();
+  else if(currentActivity==='fertilize') calcFertilizer();
+  else if(currentActivity==='prune') calcPrune();
+  else calcMaintain();
+}
+
+function calcHarvest(){
+  const w=n('hvWeight'), p=n('hvPrice'), lr=n('hvLaborRate'), oth=n('hvOther');
+  const revenue=w*p;
+  const labor=w*lr;
+  const totalCost=labor+oth;
+  const profit=revenue-totalCost;
+  set('hv_revenue',thb(revenue));
+  set('hv_labor',thb(labor));
+  set('hv_other',thb(oth));
+  set('hv_totalCost',thb(totalCost));
+  set('hv_profit',thb(profit));
+  const row=document.getElementById('hv_profitRow');
+  if(row){row.className='s-row total '+(profit>=0?'profit-pos':'profit-neg');}
+}
+
+function calcFertilizer(){
+  const zone=document.getElementById('zone').value;
+  const trees=ZONE_TREES[zone]||0;
+  const perTree=n('fzPerTree'), bagPrice=n('fzBagPrice'), accum=n('fzAccum');
+  const ft=FERT_TYPES[currentFertType];
+  const bagKg=ft.bagKg;
+  const totalFert=perTree*trees;
+  const bags=Math.ceil(totalFert/bagKg);
+  const cost=bags*bagPrice;
+
+  if(currentFertType==='main'){
+    // ปุ๋ยหลัก — แสดง progress
+    const annual=FERT_ANNUAL*trees;
+    const afterThis=(accum+perTree)*trees;
+    const remain=Math.max(0,FERT_ANNUAL-accum-perTree);
+    const pct=Math.min(100,annual>0?(afterThis/annual*100):0);
+    set('fz_trees',trees+' ต้น');
+    set('fz_total',totalFert>0?kg(totalFert):'—');
+    set('fz_bags',bags>0?bags+' กระสอบ 50กก. (รวม '+kg(bags*bagKg)+')':'—');
+    set('fz_cost',cost>0?thb(cost):'—');
+    set('fz_annual',kg(annual));
+    set('fz_before',kg(accum*trees));
+    set('fz_after',kg(afterThis));
+    const bar=document.getElementById('fz_bar');if(bar)bar.style.width=pct.toFixed(0)+'%';
+    set('fz_pct',pct.toFixed(0)+'% ของเป้าทั้งปี');
+    const remRow=document.getElementById('fz_remainRow');
+    if(remain>0){
+      set('fz_remain',remain.toFixed(1)+' กก./ต้น (รวม '+kg(remain*trees)+')');
+      if(remRow)remRow.style.color='#c0392b';
+    } else {
+      set('fz_remain','✅ ครบโควต้าแล้ว');
+      if(remRow)remRow.style.color='#0f6e56';
+    }
+  } else {
+    // ธาตุอาหารรอง/เสริม — แสดง summary เรียบง่าย
+    const unitLabel=currentFertType==='secondary'?'ถุง 25กก.':'ถุง 10กก.';
+    set('fzs_trees',trees+' ต้น');
+    set('fzs_total',totalFert>0?kg(totalFert):'—');
+    set('fzs_bags',bags>0?bags+' '+unitLabel+' (รวม '+kg(bags*bagKg)+')':'—');
+    set('fzs_cost',cost>0?thb(cost):'—');
+    set('fzs_perTree',cost>0&&trees>0?thb(cost/trees).replace(' บาท','')+' บาท/ต้น':'—');
+  }
+}
+
+function calcPrune(){
+  const trees=n('prTrees'), rate=n('prRate'), equip=n('prEquip'), other=n('prOther');
+  const labor=trees*rate;
+  const total=labor+equip+other;
+  set('pr_trees',trees>0?trees.toLocaleString()+' ต้น':'0 ต้น');
+  set('pr_labor',thb(labor));
+  set('pr_equip',thb(equip));
+  set('pr_other',thb(other));
+  set('pr_total',thb(total));
+  set('pr_perTree',trees>0?thb(total/trees).replace(' บาท','')+' บาท/ต้น':'— บาท/ต้น');
+}
+
+function calcMaintain(){
+  const workers=n('mtWorkers'), dayRate=n('mtDayRate'), days=n('mtDays')||1;
+  const material=n('mtMaterial'), machine=n('mtMachine');
+  const labor=workers*dayRate*days;
+  const total=labor+material+machine;
+  set('mt_labor',thb(labor));
+  set('mt_material',thb(material));
+  set('mt_machine',thb(machine));
+  set('mt_total',thb(total));
+  set('mt_perRai',thb(FARM_RAI>0?total/FARM_RAI:0).replace(' บาท','')+' บาท/ไร่');
+}
+
+// ─── รูปภาพหน้างาน ───────────────────────────────────────────
+function previewPhoto(input){
+  const file=input.files[0];
+  if(!file) return;
+  if(file.size > 5*1024*1024){
+    alert('รูปใหญ่เกิน 5 MB กรุณาเลือกรูปที่เล็กกว่า');
+    input.value=''; return;
+  }
+  const reader=new FileReader();
+  reader.onload=e=>{
+    document.getElementById('previewImg').src=e.target.result;
+    document.getElementById('photoPreview').style.display='block';
+    document.getElementById('photoInfo').textContent=
+      file.name + ' · ' + (file.size/1024).toFixed(0) + ' KB · ' + file.type;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function uploadPhoto(logId){
+  const input=document.getElementById('photoInput');
+  if(!input.files.length) return null;
+  const file=input.files[0];
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=async e=>{
+      const dataUrl=e.target.result;
+      const base64=dataUrl.split(',')[1];
+      try{
+        const res=await fetch(API_URL,{
+          method:'POST',
+          body:JSON.stringify({
+            action:'uploadPhoto',
+            logId:logId,
+            base64:base64,
+            mimeType:file.type,
+            fileName: file.name.replace(/\.[^/.]+$/,'')+'_'+logId
+          })
+        });
+        const json=await res.json();
+        resolve(json);
+      }catch(err){reject(err);}
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function clearResult(id){document.getElementById(id).textContent='— ล้างแล้ว —';}
+
+function clearForm(){
+  ['hvWeight','hvPrice','hvLaborRate','hvOther',
+   'fzPerTree','fzBagPrice','fzAccum',
+   'prTrees','prRate','prEquip','prOther',
+   'mtWorkers','mtDayRate','mtDays','mtMaterial','mtMachine','note'].forEach(id=>{
+    const el=document.getElementById(id);if(el&&id!=='hvLaborRate'&&id!=='mtDays')el.value='';
+  });
+  document.getElementById('hvLaborRate').value='1';
+  document.getElementById('mtDays').value='1';
+  document.getElementById('actDate').value=new Date().toISOString().split('T')[0];
+  // ล้างรูปภาพ
+  document.getElementById('photoInput').value='';
+  document.getElementById('photoPreview').style.display='none';
+  recalc();
+  clearResult('postResult');
+}
+
+async function doGet(){
+  if(!API_URL){alert('กรุณาใส่ API URL ก่อน');return;}
+  const el=document.getElementById('getResult');
+  el.textContent='กำลังโหลด...';
+  try{
+    const res=await fetch(`${API_URL}?action=${document.getElementById('getAction').value}`);
+    el.textContent=JSON.stringify(await res.json(),null,2);
+  }catch(e){el.textContent='Error: '+e.message;}
+}
+
+async function doPost(){
+  if(!API_URL){alert('กรุณาใส่ API URL ก่อน');return;}
+  const el=document.getElementById('postResult');
+  el.textContent='กำลังส่งข้อมูล...';
+  const zone=document.getElementById('zone').value;
+  const trees=ZONE_TREES[zone]||0;
+
+  let revenue=0, cost=0, profit=0, extraNote='';
+
+  if(currentActivity==='harvest'){
+    const w=n('hvWeight'),p=n('hvPrice'),lr=n('hvLaborRate'),oth=n('hvOther');
+    revenue=w*p; cost=w*lr+oth; profit=revenue-cost;
+    extraNote=`ค่าแรง ${thb(w*lr)} + อื่น ${thb(oth)}`;
+  } else if(currentActivity==='fertilize'){
+    const perTree=n('fzPerTree'),bagPrice=n('fzBagPrice'),accum=n('fzAccum');
+    const ft=FERT_TYPES[currentFertType];
+    const bags=Math.ceil((perTree*trees)/ft.bagKg);
+    cost=bags*bagPrice;
+    const fertLabel=ft.label;
+    if(currentFertType==='main'){
+      const remain=Math.max(0,FERT_ANNUAL-accum-perTree);
+      extraNote=`[${fertLabel}] ${perTree} กก./ต้น สะสม ${(accum+perTree).toFixed(1)} กก./ต้น คงเหลือ ${remain.toFixed(1)} กก./ต้น`;
+    } else {
+      extraNote=`[${fertLabel}] ${perTree} กก./ต้น รวม ${(perTree*trees).toFixed(1)} กก. ต้นทุน ${thb(cost)}`;
+    }
+  } else if(currentActivity==='prune'){
+    const tr=n('prTrees'),rate=n('prRate'),equip=n('prEquip'),other=n('prOther');
+    cost=tr*rate+equip+other;
+    extraNote=`ตัด ${tr} ต้น ค่าแรง ${thb(tr*rate)}`;
+  } else {
+    const w=n('mtWorkers'),dr=n('mtDayRate'),d=n('mtDays')||1,mat=n('mtMaterial'),mach=n('mtMachine');
+    cost=w*dr*d+mat+mach;
+    extraNote=`${w} คน × ${d} วัน ค่าวัสดุ ${thb(mat)}`;
+  }
+
+  const body={
+    action:'addLog',
+    data:{
+      'ประเภทกิจกรรม':          TYPE_LABELS[currentActivity],
+      'รหัสแผนงาน (Plan_Ref)':  document.getElementById('planRef').value,
+      'โซนพื้นที่':              zone,
+      // น้ำหนักและราคา — ส่งเฉพาะเก็บเกี่ยว
+      'น้ำหนักที่ได้จริง (กก.)': currentActivity==='harvest' ? n('hvWeight') : 0,
+      'ราคาขายต่อหน่วย':         currentActivity==='harvest' ? n('hvPrice')  : 0,
+      // รายได้ — เฉพาะเก็บเกี่ยว
+      'รายได้รวม (จริง)':        currentActivity==='harvest' ? revenue : 0,
+      'ต้นทุนที่จ่ายจริง':       cost,
+      'กำไรสุทธิรอบนี้':          profit,
+      'ผู้บันทึก/คนงาน':          document.getElementById('worker').value,
+      'วันที่ดำเนินการ':           document.getElementById('actDate').value,
+      'หมายเหตุ/รูปภาพ':          [document.getElementById('note').value,extraNote].filter(Boolean).join(' | '),
+      // คอลัมน์เพิ่มเติมตามประเภท
+      'ปุ๋ย (กก./ต้น) รอบนี้':   currentActivity==='fertilize' ? n('fzPerTree') : 0,
+      'ปุ๋ยสะสมแล้ว (กก./ต้น)':   currentActivity==='fertilize' ? (n('fzAccum')+n('fzPerTree')) : 0,
+      'ปุ๋ยคงเหลือ (กก./ต้น)':    currentActivity==='fertilize'
+        ? Math.max(0, FERT_ANNUAL - n('fzAccum') - n('fzPerTree')) : 0,
+      'กระสอบปุ๋ยที่ใช้':          currentActivity==='fertilize'
+        ? Math.ceil((n('fzPerTree')*(ZONE_TREES[zone]||0))/(FERT_TYPES[currentFertType]?.bagKg||50)) : 0,
+      'จำนวนต้นที่ตัดแต่ง':       currentActivity==='prune'    ? n('prTrees')  : 0,
+      'ค่าแรง/ต้น (บาท)':         currentActivity==='prune'    ? n('prRate')   : 0,
+      'จำนวนแรงงาน (คน)':         currentActivity==='maintain' ? n('mtWorkers'): 0,
+      'จำนวนวัน':                  currentActivity==='maintain' ? (n('mtDays')||1): 0,
+      'ค่าแรง/คน/วัน (บาท)':      currentActivity==='maintain' ? n('mtDayRate'): 0,
+      'ค่าวัสดุ/สารเคมี':          currentActivity==='maintain' ? n('mtMaterial'): 0,
+      'ค่าเครื่องจักร/อื่นๆ':      currentActivity==='maintain' ? n('mtMachine'): 0,
+    }
+  };
+
+  try{
+    const res=await fetch(API_URL,{method:'POST',body:JSON.stringify(body)});
+    const json=await res.json();
+    el.textContent=JSON.stringify(json,null,2);
+    if(json.status==='ok'){
+      const type = TYPE_LABELS[currentActivity];
+      el.textContent += '\n\n✅ บันทึกสำเร็จ! Log ID: ' + json.logId;
+      el.textContent += '\nประเภท  : ' + type;
+
+      if(currentActivity==='harvest'){
+        el.textContent += '\nน้ำหนัก : ' + n('hvWeight').toLocaleString('th-TH') + ' กก.';
+        el.textContent += '\nรายได้  : ฿' + thb(revenue);
+        el.textContent += '\nต้นทุน  : ฿' + thb(cost) + ' (ค่าแรง)';
+        el.textContent += '\nกำไร    : ฿' + thb(profit);
+      } else if(currentActivity==='fertilize'){
+        const ft=FERT_TYPES[currentFertType];
+        const bags=Math.ceil((n('fzPerTree')*(ZONE_TREES[zone]||0))/ft.bagKg);
+        el.textContent += '\nประเภทปุ๋ย: ' + ft.label;
+        el.textContent += '\nปริมาณ : ' + n('fzPerTree') + ' กก./ต้น';
+        el.textContent += '\nกระสอบ : ' + bags + ' กระสอบ';
+        el.textContent += '\nต้นทุน  : ฿' + thb(cost);
+        el.textContent += '\nรายได้  : — (กิจกรรมต้นทุน)';
+      } else if(currentActivity==='prune'){
+        el.textContent += '\nต้นที่ตัด: ' + n('prTrees').toLocaleString('th-TH') + ' ต้น';
+        el.textContent += '\nต้นทุน  : ฿' + thb(cost);
+        el.textContent += '\nรายได้  : — (กิจกรรมต้นทุน)';
+      } else {
+        el.textContent += '\nแรงงาน : ' + n('mtWorkers') + ' คน × ' + (n('mtDays')||1) + ' วัน';
+        el.textContent += '\nต้นทุน  : ฿' + thb(cost);
+        el.textContent += '\nรายได้  : — (กิจกรรมต้นทุน)';
+      }
+
+      // อัปโหลดรูป
+      const photoInput=document.getElementById('photoInput');
+      if(photoInput && photoInput.files.length>0){
+        el.textContent+='\n\n📷 กำลังอัปโหลดรูปภาพ...';
+        try{
+          const photoResult=await uploadPhoto(json.logId);
+          if(photoResult && photoResult.status==='ok'){
+            el.textContent+='\n✅ อัปโหลดรูปสำเร็จ!';
+            el.textContent+='\n🗂 Folder: '+photoResult.folder;
+            el.textContent+='\n🔗 '+photoResult.url;
+            // ล้างรูปหลังอัปโหลด
+            photoInput.value='';
+            document.getElementById('photoPreview').style.display='none';
+          } else {
+            el.textContent+='\n⚠️ อัปโหลดรูปไม่สำเร็จ: '+(photoResult?.error||'unknown');
+          }
+        }catch(pe){
+          el.textContent+='\n⚠️ อัปโหลดรูปไม่สำเร็จ: '+pe.message;
+        }
+      }
+    }
+  }catch(e){el.textContent='Error: '+e.message;}
+}
+</script>
+</body>
+</html>
