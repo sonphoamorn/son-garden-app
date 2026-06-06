@@ -1,0 +1,12 @@
+{
+  "name": "สวนปาล์มลุงสน",
+  "short_name": "PalmFarm",
+  "description": "ระบบบริหารจัดการสวนปาล์มลุงสน",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d1f16",
+  "theme_color": "#2d6a4f",
+  "orientation": "portrait",
+  "categories": ["productivity", "utilities"],
+  "lang": "th"
+}
