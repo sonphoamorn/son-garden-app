@@ -858,7 +858,7 @@ function updateMapForFarm() {
     if (lbl) lbl.style.color = 'var(--r4)';
     const repairN = RUBBER_TREES.filter(t=>t.repair).length;
     if (cnt) cnt.textContent = RUBBER_TREES.length + ' ต้น · ต้องซ่อม ' + repairN;
-    initRubberMap();
+    requestAnimationFrame(() => requestAnimationFrame(initRubberMap));
   }
 }
 
@@ -1066,6 +1066,7 @@ function initRubberMap() {
 
   const lats = RUBBER_TREES.map(t=>t.lat), lngs = RUBBER_TREES.map(t=>t.lng);
   rubberMap.fitBounds([[Math.min(...lats),Math.min(...lngs)],[Math.max(...lats),Math.max(...lngs)]],{padding:[20,60]});
+  setTimeout(() => rubberMap && rubberMap.invalidateSize(), 300);
 
   // Legend
   const legend = L.control({ position:'topright' });
