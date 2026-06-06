@@ -755,9 +755,14 @@ window.addEventListener('load', () => {
   window.addEventListener('offline', () => setConn(false));
   setConn(navigator.onLine);
 
-  // Register Service Worker
+  // Register Service Worker — auto-reload when new version activates
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW:', err));
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => reg.update())
+      .catch(err => console.warn('SW:', err));
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      window.location.reload();
+    });
   }
 
   // Start on form if already configured, else setup
@@ -834,6 +839,8 @@ function savePalmApi() {
   updateUrlStatus();
   toast('✓ บันทึก Palm URL แล้ว');
   loadPalmMapData();
+  switchFarm('palm');
+  showPage('map');
 }
 
 function saveRubberApi() {
@@ -842,6 +849,8 @@ function saveRubberApi() {
   RUBBER_API = u; localStorage.setItem('rubberApiUrl', u);
   updateUrlStatus();
   toast('✓ บันทึก Rubber URL แล้ว', 'rubber');
+  switchFarm('rubber');
+  showPage('map');
 }
 
 function updateUrlStatus() {
@@ -1707,4 +1716,88 @@ function renderPalmLogs(data) {
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
         <div>
           <div class="log-type ${typeClass[type]||''}">${type}</div>
-          <div class="log-meta">${row['วันที่ดำเนินการ']||'—'} · ${row['โซนพื้นที่']||'—'} · ${row['รหัสแผนงาน (Pl
+          <div class="log-meta">${row['วันที่ดำเนินการ']||'—'} · ${row['โซนพื้นที่']||'—'} · ${row['รหัสแผนงาน (Plan_Ref)']||''}</div>
+          ${wt&&isH?`<div style="font-size:10px;color:var(--ink3)">${thb2(wt)} กก.</div>`:''}
+        </div>
+        ${amtHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── RUBBER DASHBOARD ──────────────────────
+async function loadRubberDash() {
+  if (!RUBBER_API) return;
+  document.getElementById('connDot').className = 'conn-dot loading rubber';
+  try {
+    const [sr, lr] = await Promise.all([
+      fetch(RUBBER_API+'?action=summary').then(r=>r.json()),
+      fetch(RUBBER_API+'?action=logs').then(r=>r.json()),
+    ]);
+    document.getElementById('connDot').className = 'conn-dot ok rubber';
+    if (sr.status==='ok') renderRubberStats(sr.summary);
+    if (lr.status==='ok') { renderRubberFert(lr.data); renderRubberLogs(lr.data); }
+  } catch(e) {
+    document.getElementById('connDot').className = 'conn-dot err';
+    document.getElementById('rLogList').innerHTML = '<div style="text-align:center;padding:20px;color:var(--red);font-size:12px">เชื่อมต่อไม่ได้</div>';
+  }
+}
+
+function renderRubberStats(s) {
+  const profit = (s.totalRevenue||0)-(s.totalCost||0);
+  setT('rds_rev',    '฿'+thb2(s.totalRevenue));
+  setT('rds_profit', '฿'+thb2(profit));
+  setT('rds_wt',     thb2(s.totalWeight)+' กก.');
+  setT('rds_cnt',    (s.recordCount||0)+' รายการ');
+  const ep = document.getElementById('rds_profit');
+  if (ep) ep.style.color = profit>=0 ? 'var(--r3)' : 'var(--red)';
+}
+
+function renderRubberFert(data) {
+  if (!data?.length) return;
+  const fertTotal = data.filter(r=>r['ประเภทกิจกรรม']==='ใส่ปุ๋ย').reduce((s,r)=>s+(parseFloat(r['ปุ๋ย (กก./ต้น) รอบนี้'])||0),0);
+  const pct = Math.min(100, fertTotal/RUBBER_FERT_ANNUAL*100);
+  setT('rfF_pct',  pct.toFixed(0)+'%');
+  setT('rfF_done', fertTotal.toFixed(1)+' กก./ต้น ใส่แล้ว');
+  setT('rfF_rem',  'คงเหลือ '+Math.max(0,RUBBER_FERT_ANNUAL-fertTotal).toFixed(1)+' กก./ต้น');
+  setTimeout(()=>{ document.getElementById('rfF_bar').style.width = pct+'%'; }, 200);
+}
+
+function renderRubberLogs(data) {
+  if (!data?.length) { document.getElementById('rLogList').innerHTML='<div style="text-align:center;padding:20px;color:var(--ink3);font-size:12px">ยังไม่มีบันทึก</div>'; return; }
+  const sorted = [...data].sort((a,b)=>new Date(b['วันที่ดำเนินการ']||'')-new Date(a['วันที่ดำเนินการ']||'')).slice(0,15);
+  const typeClass = { กรีดยาง:'rubber-tap', ใส่ปุ๋ย:'fert', ดูแลพื้นที่:'maintain', ฉีดพ่น:'spray', ปลูกยางซ่อม:'replant' };
+  document.getElementById('rLogList').innerHTML = sorted.map(row=>{
+    const type = row['ประเภทกิจกรรม']||'';
+    const rev  = parseFloat(row['รายได้รวม (จริง)'])||0;
+    const cost = parseFloat(row['ต้นทุนที่จ่ายจริง'])||0;
+    const wt   = parseFloat(row['น้ำหนักที่ได้จริง (กก.)'])||0;
+    const isT  = type==='กรีดยาง';
+    const amtHtml = isT&&rev>0 ? `<div class="log-amt-rpos">฿${thb2(rev)}</div>` : cost>0 ? `<div class="log-amt-neg">฿${thb2(cost)}</div>` : '';
+    return `<div class="log-item">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="log-type ${typeClass[type]||''}">${type}</div>
+          <div class="log-meta">${row['วันที่ดำเนินการ']||'—'} · ${row['รหัสแผนงาน (Plan_Ref)']||''}</div>
+          ${wt&&isT?`<div style="font-size:10px;color:var(--ink3)">${thb2(wt)} กก.</div>`:''}
+        </div>
+        ${amtHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════
+let toastTimer;
+function toast(msg, type='palm') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className   = type==='rubber' ? 'show rubber' : 'show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.className='', 2500);
+}
+</script>
+</body>
+</html>
